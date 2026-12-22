@@ -1,3 +1,15 @@
+<p align="center">
+  <a href="https://fispo.github.io/notify.me/assets/companion-overview.webm">
+    <img src="docs/assets/companion-banner.gif" alt="Companion — Overview da Aplicação" width="100%" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://fispo.github.io/notify.me/"><strong>🌐 Landing Page</strong></a> ·
+  <a href="https://fispo.github.io/notify.me/assets/companion-overview.webm"><strong>▶ Vídeo completo em HD (30 fps)</strong></a> ·
+  <a href="https://github.com/fispo/notify.me/releases/latest"><strong>⬇ Baixar Instalador (Windows)</strong></a>
+</p>
+
 # Companion — Notificações, Relógio, Mídias e Programas do PC no Celular
 
 O **Companion** é um aplicativo nativo para **Windows** escrito em **Rust** que espelha no celular (conectado por cabo USB via `adb reverse`) as notificações do Windows sobre o **plano de fundo da área de trabalho**, adapta automaticamente ao **tema do Windows** (claro/escuro + cor de destaque), exibe um **relógio com a capa da música tocando e controles de mídia**, e permite **abrir programas do PC** — tudo a partir de um **instalador Windows (`CompanionSetup.exe`)**, sem scripts `.bat` nem Python.
