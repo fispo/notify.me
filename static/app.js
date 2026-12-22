@@ -2,6 +2,7 @@
 const $ = (sel) => document.querySelector(sel);
 const SVG_NS = "http://www.w3.org/2000/svg";
 const DISMISSED_STORAGE_KEY = "companion_dismissed_keys";
+const ONBOARDING_STORAGE_KEY = "companion_onboarding_done";
 const MAX_DISMISSED_KEYS = 500;
 const LOCK_CONFIRM_MS = 4000;
 const STATS_POLL_MS = 10000;
@@ -92,6 +93,15 @@ const els = {
   // Tema e papel de parede do Windows
   desktopBg: $("#desktopBg"),
   desktopWallpaperBg: $("#desktopWallpaperBg"),
+  // Guia inicial (onboarding)
+  helpBtn: $("#helpBtn"),
+  onboardingOverlay: $("#onboardingOverlay"),
+  onboardStepLabel: $("#onboardStepLabel"),
+  onboardBody: $("#onboardBody"),
+  onboardSkip: $("#onboardSkip"),
+  onboardBack: $("#onboardBack"),
+  onboardNext: $("#onboardNext"),
+  onboardInstallBtn: $("#onboardInstallBtn"),
   // Toast
   toast: $("#toast"),
 };
@@ -311,13 +321,13 @@ function renderSystemStats(data) {
 
   if (els.statRam && els.statRamText && isFiniteNum(data.ram_percent)) {
     const pct = Math.round(clampNum(data.ram_percent, 0, 100));
-    els.statRamText.textContent = `RAM ${pct}%`;
+    els.statRamText.textContent = `Memória ${pct}%`;
     els.statRam.classList.toggle("err", pct >= 90);
     els.statRam.classList.toggle("warn", pct >= 80 && pct < 90);
     if (isFiniteNum(data.ram_used_mb) && isFiniteNum(data.ram_total_mb) && data.ram_total_mb > 0) {
-      els.statRam.title = `Memória RAM: ${formatMb(data.ram_used_mb)} / ${formatMb(data.ram_total_mb)}`;
+      els.statRam.title = `Memória em uso: ${formatMb(data.ram_used_mb)} / ${formatMb(data.ram_total_mb)}`;
     } else {
-      els.statRam.title = `Memória RAM em uso: ${pct}%`;
+      els.statRam.title = `Memória em uso: ${pct}%`;
     }
     els.statRam.hidden = false;
     anyVisible = true;
@@ -1260,7 +1270,7 @@ els.programSearch.addEventListener("input", () => renderPrograms());
 
 // Clique direito no desktop abre o menu de contexto de programas
 document.addEventListener("contextmenu", (ev) => {
-  if (ev.target.closest("input, textarea, img.preview, #lightbox")) return;
+  if (ev.target.closest("input, textarea, img.preview, #lightbox, #onboardingOverlay")) return;
   ev.preventDefault();
   openContextMenuAt(ev.clientX, ev.clientY);
 });
@@ -1479,12 +1489,132 @@ function closeLightbox() {
 els.lightbox.addEventListener("click", closeLightbox);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (els.onboardingOverlay && !els.onboardingOverlay.hidden) {
+      closeOnboarding();
+      return;
+    }
     closeLightbox();
     closeContextMenu();
     if (els.clockOverlay && !els.clockOverlay.hidden) setClockOpen(false);
     if (!els.mediaPanel.hidden) setMediaOpen(false);
     if (els.actionsPanel && !els.actionsPanel.hidden) setActionsOpen(false);
   }
+});
+
+/* ------------------------------------------------------------------ */
+/* guia inicial (onboarding) de 4 etapas                               */
+/* ------------------------------------------------------------------ */
+let onboardingStep = 0;
+let onboardingOpener = null;
+const onboardSteps = els.onboardingOverlay ? [...els.onboardingOverlay.querySelectorAll(".onboard-step")] : [];
+const onboardDots = els.onboardingOverlay ? [...els.onboardingOverlay.querySelectorAll(".onboard-dot")] : [];
+
+function markOnboardingDone() {
+  try {
+    localStorage.setItem(ONBOARDING_STORAGE_KEY, "1");
+  } catch (_) {}
+}
+
+function shouldAutoOpenOnboarding() {
+  if (new URLSearchParams(location.search).has("snapshot")) return false;
+  try {
+    return localStorage.getItem(ONBOARDING_STORAGE_KEY) !== "1";
+  } catch (_) {
+    return false;
+  }
+}
+
+function syncOnboardingInstallBtn() {
+  if (!els.onboardInstallBtn) return;
+  const canInstall = Boolean(deferredInstall) && !isStandalone();
+  els.onboardInstallBtn.hidden = !canInstall;
+}
+
+function renderOnboardingStep(index) {
+  const total = onboardSteps.length;
+  if (!total) return;
+  onboardingStep = Math.max(0, Math.min(total - 1, index));
+
+  onboardSteps.forEach((stepEl, i) => {
+    stepEl.hidden = i !== onboardingStep;
+  });
+  onboardDots.forEach((dotEl, i) => {
+    const active = i === onboardingStep;
+    dotEl.classList.toggle("active", active);
+    dotEl.setAttribute("aria-selected", String(active));
+    if (active) dotEl.setAttribute("aria-current", "step");
+    else dotEl.removeAttribute("aria-current");
+  });
+
+  if (els.onboardStepLabel) {
+    els.onboardStepLabel.textContent = `Passo ${onboardingStep + 1} de ${total}`;
+  }
+  if (els.onboardBack) {
+    els.onboardBack.hidden = onboardingStep === 0;
+  }
+  if (els.onboardNext) {
+    els.onboardNext.textContent = onboardingStep === total - 1 ? "Começar a usar" : "Próximo";
+  }
+  if (els.onboardBody) {
+    els.onboardBody.scrollTop = 0;
+  }
+  syncOnboardingInstallBtn();
+}
+
+function openOnboarding(opener = null) {
+  if (!els.onboardingOverlay || !onboardSteps.length) return;
+  onboardingOpener = opener;
+  closeLightbox();
+  closeContextMenu();
+  if (els.mediaPanel && !els.mediaPanel.hidden) setMediaOpen(false);
+  if (els.actionsPanel && !els.actionsPanel.hidden) setActionsOpen(false);
+  if (els.clockOverlay && !els.clockOverlay.hidden) setClockOpen(false);
+
+  renderOnboardingStep(0);
+  els.onboardingOverlay.hidden = false;
+  if (els.onboardNext) {
+    els.onboardNext.focus();
+  }
+}
+
+function closeOnboarding() {
+  if (!els.onboardingOverlay || els.onboardingOverlay.hidden) return;
+  els.onboardingOverlay.hidden = true;
+  markOnboardingDone();
+  if (onboardingOpener && typeof onboardingOpener.focus === "function") {
+    onboardingOpener.focus();
+  }
+  onboardingOpener = null;
+}
+
+if (els.helpBtn) {
+  els.helpBtn.addEventListener("click", () => openOnboarding(els.helpBtn));
+}
+if (els.onboardSkip) {
+  els.onboardSkip.addEventListener("click", closeOnboarding);
+}
+if (els.onboardBack) {
+  els.onboardBack.addEventListener("click", () => renderOnboardingStep(onboardingStep - 1));
+}
+if (els.onboardNext) {
+  els.onboardNext.addEventListener("click", () => {
+    if (onboardingStep >= onboardSteps.length - 1) {
+      closeOnboarding();
+    } else {
+      renderOnboardingStep(onboardingStep + 1);
+    }
+  });
+}
+if (els.onboardingOverlay) {
+  els.onboardingOverlay.addEventListener("click", (ev) => {
+    if (ev.target === els.onboardingOverlay) closeOnboarding();
+  });
+}
+onboardDots.forEach((dotEl) => {
+  dotEl.addEventListener("click", () => {
+    const idx = Number(dotEl.dataset.dot);
+    if (Number.isInteger(idx)) renderOnboardingStep(idx);
+  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -1501,9 +1631,23 @@ function isStandalone() {
   );
 }
 
+async function promptInstallApp() {
+  if (!deferredInstall) return;
+  els.installBar.hidden = true;
+  if (els.onboardInstallBtn) els.onboardInstallBtn.hidden = true;
+  deferredInstall.prompt();
+  try {
+    const choice = await deferredInstall.userChoice;
+    console.log("instalacao:", choice && choice.outcome);
+  } catch (_) {}
+  deferredInstall = null;
+  syncOnboardingInstallBtn();
+}
+
 window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   deferredInstall = event;
+  syncOnboardingInstallBtn();
   if (isStandalone()) return;
   let dismissed = false;
   try {
@@ -1515,18 +1659,13 @@ window.addEventListener("beforeinstallprompt", (event) => {
 window.addEventListener("appinstalled", () => {
   deferredInstall = null;
   els.installBar.hidden = true;
+  syncOnboardingInstallBtn();
 });
 
-els.installBtn.addEventListener("click", async () => {
-  if (!deferredInstall) return;
-  els.installBar.hidden = true;
-  deferredInstall.prompt();
-  try {
-    const choice = await deferredInstall.userChoice;
-    console.log("instalacao:", choice && choice.outcome);
-  } catch (_) {}
-  deferredInstall = null;
-});
+els.installBtn.addEventListener("click", promptInstallApp);
+if (els.onboardInstallBtn) {
+  els.onboardInstallBtn.addEventListener("click", promptInstallApp);
+}
 
 els.installClose.addEventListener("click", () => {
   els.installBar.hidden = true;
@@ -1576,4 +1715,5 @@ if (new URLSearchParams(location.search).has("snapshot")) {
   syncOnce();
 } else {
   connect();
+  if (shouldAutoOpenOnboarding()) openOnboarding(null);
 }

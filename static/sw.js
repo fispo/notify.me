@@ -1,9 +1,9 @@
 /* Companion - service worker: casca em cache, codigo e dados atualizados pela rede */
-const CACHE = "companion-shell-v9";
+const CACHE = "companion-shell-v10";
 const SHELL = [
   "/",
-  "/static/style.css?v=8",
-  "/static/app.js?v=8",
+  "/static/style.css?v=9",
+  "/static/app.js?v=9",
   "/manifest.webmanifest",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",

@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/style.css?v=8" />
+  <link rel="stylesheet" href="/static/style.css?v=9" />
 </head>
 <body>
   <div id="desktopBg" class="desktop-bg" aria-hidden="true">
@@ -137,7 +137,7 @@
           <line x1="12" y1="11" x2="12" y2="13" />
           <line x1="17" y1="11" x2="17" y2="13" />
         </svg>
-        <span id="statRamText">RAM --%</span>
+        <span id="statRamText">Memória --%</span>
       </div>
       <div id="statBat" class="stat-pill" hidden>
         <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -173,6 +173,8 @@
 
     <footer>
       <span>Espelho e controle do PC · via USB</span>
+      <span class="footer-sep" aria-hidden="true">·</span>
+      <button id="helpBtn" class="footer-link" type="button">Ver guia inicial</button>
     </footer>
   </div>
 
@@ -315,6 +317,204 @@
     </div>
   </section>
 
-  <script src="/static/app.js?v=8"></script>
+  <!-- Guia inicial (onboarding) de 4 etapas para novos usuarios -->
+  <div id="onboardingOverlay" class="onboard-overlay" role="dialog" aria-modal="true" aria-label="Guia inicial do Companion" hidden>
+    <div class="onboard-card">
+      <div class="onboard-top">
+        <div class="onboard-step-label" id="onboardStepLabel">Passo 1 de 4</div>
+        <button id="onboardSkip" class="onboard-skip" type="button">Pular</button>
+      </div>
+
+      <div class="onboard-body" id="onboardBody">
+        <!-- Etapa 1: Bem-vindo -->
+        <section class="onboard-step" data-step="0" aria-labelledby="onboardTitle0">
+          <div class="onboard-hero" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="56" height="56">
+              <defs>
+                <linearGradient id="onboardBotBg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#6ea8ff" />
+                  <stop offset="1" stop-color="#8b5cf6" />
+                </linearGradient>
+              </defs>
+              <rect x="4" y="4" width="40" height="40" rx="13" fill="url(#onboardBotBg)" />
+              <circle cx="17.5" cy="23" r="3.4" fill="#fff" />
+              <circle cx="30.5" cy="23" r="3.4" fill="#fff" />
+              <path d="M18 31c3.4 2.6 8.6 2.6 12 0" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" />
+            </svg>
+          </div>
+          <h2 id="onboardTitle0" class="onboard-title">Bem-vindo ao Companion</h2>
+          <p class="onboard-desc">Seu PC Windows na palma da mão pelo cabo USB — sem conta, sem nuvem.</p>
+          <div class="onboard-highlight">
+            <span class="onboard-highlight-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
+            </span>
+            <span class="onboard-highlight-text">Tudo fica só entre o seu computador e o seu celular. Nenhum dado sai para a internet.</span>
+          </div>
+        </section>
+
+        <!-- Etapa 2: Botoes do topo -->
+        <section class="onboard-step" data-step="1" aria-labelledby="onboardTitle1" hidden>
+          <h2 id="onboardTitle1" class="onboard-title">Conheça os botões do topo</h2>
+          <p class="onboard-desc">Cada ícone no alto da tela abre um controle rápido do seu PC.</p>
+          <div class="onboard-legend">
+            <div class="onboard-legend-item">
+              <span class="onboard-legend-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15.5 14" />
+                </svg>
+              </span>
+              <span class="onboard-legend-copy">
+                <strong>Relógio em tela cheia</strong>
+                <span>Mostra a hora bem grande com a música tocando.</span>
+              </span>
+            </div>
+
+            <div class="onboard-legend-item">
+              <span class="onboard-legend-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="16" r="3" />
+                </svg>
+              </span>
+              <span class="onboard-legend-copy">
+                <strong>Mídias e Volume</strong>
+                <span>Pausa músicas, troca faixas e ajusta o volume.</span>
+              </span>
+            </div>
+
+            <div class="onboard-legend-item">
+              <span class="onboard-legend-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                </svg>
+              </span>
+              <span class="onboard-legend-copy">
+                <strong>Ações Rápidas</strong>
+                <span>Bloqueia o PC ou desliga o monitor com um toque.</span>
+              </span>
+            </div>
+
+            <div class="onboard-legend-item">
+              <span class="onboard-legend-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              </span>
+              <span class="onboard-legend-copy">
+                <strong>Programas do PC</strong>
+                <span>Abre seus programas favoritos direto no computador.</span>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Etapa 3: Relogio com capa e Visual do Windows -->
+        <section class="onboard-step" data-step="2" aria-labelledby="onboardTitle2" hidden>
+          <h2 id="onboardTitle2" class="onboard-title">Relógio com capa &amp; Visual do Windows</h2>
+          <p class="onboard-desc">O visual se adapta sozinho para deixar a tela bonita ao lado do PC.</p>
+          <div class="onboard-features">
+            <div class="onboard-feature">
+              <span class="onboard-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="3" />
+                  <circle cx="9.5" cy="12" r="3" />
+                  <line x1="15" y1="10" x2="18.5" y2="10" />
+                  <line x1="15" y1="14" x2="18.5" y2="14" />
+                </svg>
+              </span>
+              <div class="onboard-feature-copy">
+                <strong>Modo StandBy em tela cheia</strong>
+                <span>Toque no relógio para abrir em tela cheia com a capa da música que está tocando e controles de faixa.</span>
+              </div>
+            </div>
+
+            <div class="onboard-feature">
+              <span class="onboard-feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="4" />
+                  <path d="M12 2v2" />
+                  <path d="M12 20v2" />
+                  <path d="m4.93 4.93 1.41 1.41" />
+                  <path d="m17.66 17.66 1.41 1.41" />
+                  <path d="M2 12h2" />
+                  <path d="M20 12h2" />
+                  <path d="m6.34 17.66-1.41 1.41" />
+                  <path d="m19.07 4.93-1.41 1.41" />
+                </svg>
+              </span>
+              <div class="onboard-feature-copy">
+                <strong>Cores e papel de parede automáticos</strong>
+                <span>O modo Claro ou Escuro e a imagem de fundo do seu Windows aparecem aqui automaticamente.</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Etapa 4: Tudo pronto -->
+        <section class="onboard-step" data-step="3" aria-labelledby="onboardTitle3" hidden>
+          <div class="onboard-hero onboard-hero-ok" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          <h2 id="onboardTitle3" class="onboard-title">Tudo pronto!</h2>
+          <p class="onboard-desc">Duas dicas rápidas para usar com tranquilidade no dia a dia:</p>
+          <div class="onboard-tips">
+            <div class="onboard-tip">
+              <span class="onboard-tip-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="11" width="16" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              </span>
+              <span>Para evitar toques sem querer, <strong>Bloquear PC</strong> pede uma confirmação em 2 toques.</span>
+            </div>
+            <div class="onboard-tip">
+              <span class="onboard-tip-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="20" y1="20" x2="16.2" y2="16.2" />
+                </svg>
+              </span>
+              <span>Use a busca para <strong>filtrar notificações</strong> e toque no <strong>✕</strong> para ocultar avisos quando quiser.</span>
+            </div>
+          </div>
+
+          <button id="onboardInstallBtn" class="onboard-install-btn" type="button" hidden>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Instalar como app</span>
+          </button>
+
+          <p class="onboard-reopen-note">Você pode rever este guia quando quiser em <strong>Ver guia inicial</strong>, no rodapé.</p>
+        </section>
+      </div>
+
+      <div class="onboard-dots" role="tablist" aria-label="Etapas do guia inicial">
+        <button class="onboard-dot active" type="button" role="tab" aria-selected="true" aria-label="Etapa 1 de 4" data-dot="0"></button>
+        <button class="onboard-dot" type="button" role="tab" aria-selected="false" aria-label="Etapa 2 de 4" data-dot="1"></button>
+        <button class="onboard-dot" type="button" role="tab" aria-selected="false" aria-label="Etapa 3 de 4" data-dot="2"></button>
+        <button class="onboard-dot" type="button" role="tab" aria-selected="false" aria-label="Etapa 4 de 4" data-dot="3"></button>
+      </div>
+
+      <div class="onboard-footer">
+        <button id="onboardBack" class="onboard-btn onboard-btn-ghost" type="button" hidden>Voltar</button>
+        <button id="onboardNext" class="onboard-btn onboard-btn-primary" type="button">Próximo</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=9"></script>
 </body>
 </html>

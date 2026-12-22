@@ -485,6 +485,8 @@ async fn validation_and_core_get_endpoints() {
             assert!(html.contains("clockOverlay"));
             assert!(html.contains("desktopWallpaperBg"));
             assert!(html.contains("mediaBackdrop"));
+            assert!(html.contains("onboardingOverlay"));
+            assert!(html.contains("helpBtn"));
             assert!(html.contains("app.js?v="));
         }
     }

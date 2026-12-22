@@ -68,6 +68,8 @@ Para que o cabo USB permita a conversa local entre o celular e o PC, ative a **D
 ### 4. Instale como app no celular
 Na primeira abertura pelo Chrome do celular, toque na barra **"Instalar app"** no topo da tela. Um ícone **Companion** vai aparecer na sua tela inicial para abrir sempre em tela cheia.
 
+> **Guia inicial:** Na primeira abertura, o app exibe um **Guia inicial** interativo explicando os principais recursos. Você pode reabri-lo quando quiser pelo link **"Ver guia inicial"** no rodapé da tela.
+
 ---
 
 ## Dúvidas frequentes
