@@ -1,0 +1,1160 @@
+/* Companion - espelho de notificacoes, midias/volume e launcher de programas */
+const $ = (sel) => document.querySelector(sel);
+
+const els = {
+  appTitle: $("#appTitle"),
+  feed: $("#feed"),
+  subtitle: $("#subtitle"),
+  live: $("#live"),
+  liveText: $("#liveText"),
+  lightbox: $("#lightbox"),
+  lightboxImg: $("#lightboxImg"),
+  installBar: $("#installBar"),
+  installBtn: $("#installBtn"),
+  installClose: $("#installClose"),
+  // Midia
+  mediaBtn: $("#mediaBtn"),
+  mediaBackdrop: $("#mediaBackdrop"),
+  mediaPanel: $("#mediaPanel"),
+  mediaClose: $("#mediaClose"),
+  mediaList: $("#mediaList"),
+  volMute: $("#volMute"),
+  volIcon: $("#volIcon"),
+  volDown: $("#volDown"),
+  volSlider: $("#volSlider"),
+  volUp: $("#volUp"),
+  volValue: $("#volValue"),
+  // Menu de contexto (programas)
+  menuBtn: $("#menuBtn"),
+  contextMenu: $("#contextMenu"),
+  programsRefresh: $("#programsRefresh"),
+  programSearch: $("#programSearch"),
+  programList: $("#programList"),
+  // Relogio com capa da musica
+  clockBtn: $("#clockBtn"),
+  clockWidget: $("#clockWidget"),
+  clockWidgetBg: $("#clockWidgetBg"),
+  clockWidgetTime: $("#clockWidgetTime"),
+  clockWidgetSec: $("#clockWidgetSec"),
+  clockWidgetDate: $("#clockWidgetDate"),
+  clockWidgetMedia: $("#clockWidgetMedia"),
+  clockWidgetTitle: $("#clockWidgetTitle"),
+  clockWidgetArtist: $("#clockWidgetArtist"),
+  clockWidgetPrev: $("#clockWidgetPrev"),
+  clockWidgetPlay: $("#clockWidgetPlay"),
+  clockWidgetPlayIcon: $("#clockWidgetPlayIcon"),
+  clockWidgetNext: $("#clockWidgetNext"),
+  clockExpandBtn: $("#clockExpandBtn"),
+  clockOverlay: $("#clockOverlay"),
+  clockOverlayBg: $("#clockOverlayBg"),
+  clockCloseBtn: $("#clockCloseBtn"),
+  clockNotifBadge: $("#clockNotifBadge"),
+  clockNotifCount: $("#clockNotifCount"),
+  clockBigTime: $("#clockBigTime"),
+  clockBigSec: $("#clockBigSec"),
+  clockBigDate: $("#clockBigDate"),
+  clockNowPlaying: $("#clockNowPlaying"),
+  clockThumbWrap: $("#clockThumbWrap"),
+  clockThumbImg: $("#clockThumbImg"),
+  clockTrackTitle: $("#clockTrackTitle"),
+  clockTrackArtist: $("#clockTrackArtist"),
+  clockPrev: $("#clockPrev"),
+  clockPlayPause: $("#clockPlayPause"),
+  clockPlayIcon: $("#clockPlayIcon"),
+  clockNext: $("#clockNext"),
+  // Tema e papel de parede do Windows
+  desktopBg: $("#desktopBg"),
+  desktopWallpaperBg: $("#desktopWallpaperBg"),
+  // Toast
+  toast: $("#toast"),
+};
+
+let eventSource = null;
+let sseConnected = false;
+let lastPayload = "";
+let knownKeys = new Set();
+let firstRender = true;
+const cardCache = new Map(); // key -> { node, sig }
+
+let mediaState = { count: 0, has_playing: false, sessions: [], volume: { level: null, muted: false, available: false }, error: null };
+let isDraggingVol = false;
+let volTimer = null;
+let draggingAppPid = null;
+
+let programsData = null;
+let programsLoading = false;
+let toastTimer = null;
+
+let currentClockCoverUrl = "";
+let currentClockSessionId = null;
+let clockWakeLock = null;
+let currentWallpaperUrl = "";
+
+/* ------------------------------------------------------------------ */
+/* utilidades                                                          */
+/* ------------------------------------------------------------------ */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function normText(str) {
+  return (str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function showToast(msg, isError = false) {
+  if (!els.toast) return;
+  clearTimeout(toastTimer);
+  els.toast.textContent = msg;
+  els.toast.classList.toggle("err", isError);
+  els.toast.hidden = false;
+  toastTimer = setTimeout(() => {
+    els.toast.hidden = true;
+  }, isError ? 3200 : 2000);
+}
+
+function relTime(ts) {
+  if (!ts) return "";
+  const now = Date.now();
+  const diff = now - ts;
+  if (diff < 5000) return "agora";
+  if (diff < 60000) return `há ${Math.floor(diff / 1000)} s`;
+  if (diff < 3600000) return `há ${Math.floor(diff / 60000)} min`;
+  const d = new Date(ts);
+  const hm = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) return hm;
+  const yesterday = new Date(today);
+  yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return "ontem " + hm;
+  return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) + " " + hm;
+}
+
+function fullDate(ts) {
+  if (!ts) return "";
+  return new Date(ts).toLocaleString("pt-BR", {
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  });
+}
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  let data = null;
+  try {
+    data = await res.json();
+  } catch (_) {}
+  if (!res.ok) {
+    throw new Error((data && data.error) || `Erro ${res.status}`);
+  }
+  return data;
+}
+
+/* ------------------------------------------------------------------ */
+/* conexao ao vivo (SSE)                                               */
+/* ------------------------------------------------------------------ */
+function setLive(ok) {
+  els.live.classList.toggle("ok", ok);
+  els.live.classList.toggle("err", !ok);
+  els.liveText.textContent = ok ? "ao vivo" : "reconectando";
+}
+
+function connect() {
+  if (eventSource) {
+    try { eventSource.close(); } catch (_) {}
+    eventSource = null;
+  }
+  const es = new EventSource("/api/stream");
+  eventSource = es;
+
+  es.onopen = () => {
+    sseConnected = true;
+    setLive(true);
+  };
+  es.onerror = () => {
+    sseConnected = false;
+    setLive(false);
+    if (es.readyState === EventSource.CLOSED) {
+      setTimeout(() => {
+        if (!sseConnected) connect();
+      }, 2500);
+    }
+  };
+  es.addEventListener("snapshot", (event) => {
+    try {
+      renderNotifications(JSON.parse(event.data));
+      setLive(true);
+    } catch (err) {
+      console.error("snapshot invalido", err);
+    }
+  });
+  es.addEventListener("media", (event) => {
+    try {
+      renderMedia(JSON.parse(event.data));
+    } catch (err) {
+      console.error("media invalido", err);
+    }
+  });
+  es.addEventListener("theme", (event) => {
+    try {
+      applyTheme(JSON.parse(event.data));
+    } catch (err) {
+      console.error("theme invalido", err);
+    }
+  });
+}
+
+function applyTheme(theme) {
+  if (!theme || typeof theme !== "object") return;
+  const mode = theme.mode === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = mode;
+
+  if (typeof theme.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.accent)) {
+    document.documentElement.style.setProperty("--accent", theme.accent);
+  }
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) {
+    metaTheme.setAttribute("content", mode === "light" ? "#eef2f9" : "#0a0e1a");
+  }
+
+  const nextWp =
+    typeof theme.wallpaper_url === "string" && theme.wallpaper_url.startsWith("/api/theme/wallpaper?")
+      ? theme.wallpaper_url
+      : "";
+  if (nextWp !== currentWallpaperUrl && els.desktopBg && els.desktopWallpaperBg) {
+    currentWallpaperUrl = nextWp;
+    if (!nextWp) {
+      els.desktopBg.classList.remove("has-wallpaper");
+      els.desktopWallpaperBg.removeAttribute("src");
+    } else {
+      const loader = new Image();
+      loader.onload = () => {
+        if (currentWallpaperUrl === nextWp) {
+          els.desktopWallpaperBg.src = nextWp;
+          els.desktopBg.classList.add("has-wallpaper");
+        }
+      };
+      loader.onerror = () => {
+        if (currentWallpaperUrl === nextWp) {
+          els.desktopBg.classList.remove("has-wallpaper");
+          els.desktopWallpaperBg.removeAttribute("src");
+        }
+      };
+      loader.src = nextWp;
+    }
+  }
+}
+
+async function syncOnce() {
+  try {
+    const [nRes, mRes, tRes] = await Promise.all([
+      fetch("/api/notifications", { cache: "no-store" }),
+      fetch("/api/media", { cache: "no-store" }),
+      fetch("/api/theme", { cache: "no-store" }),
+    ]);
+    if (nRes.ok) renderNotifications(await nRes.json());
+    if (mRes.ok) renderMedia(await mRes.json());
+    if (tRes.ok) applyTheme(await tRes.json());
+    setLive(true);
+  } catch (_) {
+    setLive(false);
+  }
+}
+
+async function loadTitle() {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.title) {
+      document.title = data.title;
+      if (els.appTitle) els.appTitle.textContent = data.title;
+    }
+  } catch (_) {}
+}
+
+/* ------------------------------------------------------------------ */
+/* notificacoes (reconciliacao sem flicker)                            */
+/* ------------------------------------------------------------------ */
+function emptyState() {
+  const wrap = el("div", "empty");
+  wrap.innerHTML = `
+    <div class="orb" aria-hidden="true">
+      <svg viewBox="0 0 48 48" width="46" height="46">
+        <circle cx="17.5" cy="23" r="3.2" fill="#e9edf6"/>
+        <circle cx="30.5" cy="23" r="3.2" fill="#e9edf6"/>
+        <path d="M18 31c3.4 2.4 8.6 2.4 12 0" stroke="#e9edf6" stroke-width="2.2" stroke-linecap="round" fill="none" opacity="0.85"/>
+      </svg>
+    </div>
+    <div class="e-title">Tudo tranquilo por aqui</div>
+    <div class="e-sub">Quando chegar uma notificação no PC, ela aparece nesta tela na hora.</div>`;
+  return wrap;
+}
+
+function makeCard(item, isNew) {
+  const card = el("article", "card" + (isNew ? " new" : ""));
+  card.dataset.key = item.key;
+
+  const avatar = el("div", "avatar");
+  avatar.style.setProperty("--c", item.color || "#6366f1");
+  const letter = (item.app_name || "?").trim().charAt(0).toUpperCase() || "?";
+  avatar.textContent = letter;
+  if (item.icon) {
+    const img = new Image();
+    img.alt = "";
+    img.src = item.icon;
+    img.onload = () => {
+      avatar.textContent = "";
+      avatar.appendChild(img);
+    };
+    img.onerror = () => {};
+  }
+
+  const body = el("div", "body");
+  const top = el("div", "top");
+  const appName = item.app_name || "App";
+  top.appendChild(el("span", "app", appName));
+  const time = el("span", "time", relTime(item.ts));
+  time.dataset.ts = item.ts || "";
+  time.title = fullDate(item.ts);
+  top.appendChild(time);
+  body.appendChild(top);
+
+  const title = (item.title || "").trim();
+  const text = (item.body || "").trim();
+  if (title && !(title === appName && text)) {
+    body.appendChild(el("div", "title", title));
+  }
+  if (text) {
+    body.appendChild(el("div", "text", text));
+  }
+
+  if (item.preview) {
+    const img = new Image();
+    img.className = "preview";
+    img.loading = "lazy";
+    img.alt = "";
+    img.src = item.preview;
+    img.onclick = () => openLightbox(item.preview);
+    img.onerror = () => img.remove();
+    body.appendChild(img);
+  }
+
+  card.appendChild(avatar);
+  card.appendChild(body);
+  return card;
+}
+
+function renderNotifications(state) {
+  const items = Array.isArray(state.items) ? state.items : [];
+  const key = JSON.stringify([state.count, state.error, items]);
+
+  if (key === lastPayload) {
+    refreshTimes();
+    return;
+  }
+  lastPayload = key;
+
+  const keys = items.map((i) => i.key);
+  const keySet = new Set(keys);
+  const newKeys = new Set(firstRender ? [] : keys.filter((k) => !knownKeys.has(k)));
+  const removed = firstRender ? 0 : [...knownKeys].filter((k) => !keySet.has(k)).length;
+
+  if (state.error && !items.length) {
+    els.subtitle.textContent = "sem acesso às notificações do PC";
+  } else if (!items.length) {
+    els.subtitle.textContent = "nenhuma notificação no PC";
+  } else {
+    els.subtitle.textContent = `${items.length} ${items.length === 1 ? "notificação" : "notificações"} no PC`;
+  }
+
+  if (els.clockNotifBadge && els.clockNotifCount) {
+    els.clockNotifBadge.hidden = items.length === 0;
+    els.clockNotifCount.textContent = `${items.length} ${items.length === 1 ? "notificação" : "notificações"}`;
+  }
+
+  const feed = els.feed;
+  const wasAtTop = feed.scrollTop < 24;
+  const frag = document.createDocumentFragment();
+
+  if (state.error) {
+    frag.appendChild(el("div", "banner", "Não consegui ler a central de notificações do Windows: " + state.error));
+  }
+
+  if (!items.length) {
+    cardCache.clear();
+    if (!state.error) frag.appendChild(emptyState());
+  } else {
+    for (const cachedKey of [...cardCache.keys()]) {
+      if (!keySet.has(cachedKey)) cardCache.delete(cachedKey);
+    }
+    for (const item of items) {
+      const sig = JSON.stringify(item);
+      const cached = cardCache.get(item.key);
+      if (cached && cached.sig === sig) {
+        cached.node.classList.remove("new");
+        const timeEl = cached.node.querySelector(".time");
+        if (timeEl && item.ts) timeEl.textContent = relTime(item.ts);
+        frag.appendChild(cached.node);
+      } else {
+        const node = makeCard(item, newKeys.has(item.key));
+        cardCache.set(item.key, { node, sig });
+        frag.appendChild(node);
+      }
+    }
+  }
+
+  feed.replaceChildren(frag);
+  if (wasAtTop || newKeys.size) feed.scrollTop = 0;
+
+  if (newKeys.size && navigator.vibrate) {
+    try {
+      navigator.vibrate(newKeys.size === 1 ? 35 : [30, 45, 30]);
+    } catch (_) {}
+  }
+  if (newKeys.size || removed) {
+    console.log(`companion: +${newKeys.size} nova(s), -${removed} removida(s)`);
+  }
+
+  knownKeys = keySet;
+  firstRender = false;
+}
+
+function refreshTimes() {
+  document.querySelectorAll(".time").forEach((node) => {
+    const ts = Number(node.dataset.ts);
+    if (ts) node.textContent = relTime(ts);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* menu de midias e volume                                             */
+/* ------------------------------------------------------------------ */
+function setMediaOpen(open) {
+  els.mediaPanel.hidden = !open;
+  if (els.mediaBackdrop) els.mediaBackdrop.hidden = !open;
+  els.mediaBtn.classList.toggle("active", open);
+  els.mediaBtn.setAttribute("aria-expanded", String(open));
+  if (open) {
+    closeContextMenu();
+    renderMedia(mediaState);
+    if (!mediaState.volume || mediaState.volume.level === null) {
+      syncOnce();
+    }
+  }
+}
+
+els.mediaBtn.addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  setMediaOpen(els.mediaPanel.hidden);
+});
+els.mediaClose.addEventListener("click", () => setMediaOpen(false));
+if (els.mediaBackdrop) {
+  els.mediaBackdrop.addEventListener("click", () => setMediaOpen(false));
+}
+
+function updateVolumeIcon(muted, level) {
+  if (!els.volIcon) return;
+  if (muted || level === 0) {
+    els.volIcon.innerHTML = `
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <line x1="23" y1="9" x2="17" y2="15" />
+      <line x1="17" y1="9" x2="23" y2="15" />`;
+  } else if (level !== null && level < 50) {
+    els.volIcon.innerHTML = `
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />`;
+  } else {
+    els.volIcon.innerHTML = `
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />`;
+  }
+}
+
+function makeMediaCard(sess) {
+  const isPlaying = sess.status === "playing";
+  const card = el("div", "media-card" + (isPlaying ? " playing" : ""));
+
+  const main = el("div", "media-main");
+  const cover = el("div", "media-cover");
+  cover.style.setProperty("--c", sess.color || "#6366f1");
+  cover.textContent = (sess.app_name || "♪").trim().charAt(0).toUpperCase() || "♪";
+  if (sess.thumbnail) {
+    const img = new Image();
+    img.alt = "";
+    img.src = sess.thumbnail;
+    img.onload = () => {
+      cover.textContent = "";
+      cover.appendChild(img);
+    };
+    img.onerror = () => {};
+  }
+
+  const meta = el("div", "media-meta");
+  const top = el("div", "media-top");
+  top.appendChild(el("span", "media-app", sess.app_name || "Mídia"));
+  const statusLabel = {
+    playing: "Tocando",
+    paused: "Pausado",
+    stopped: "Parado",
+    opened: "Pronto",
+    changing: "Trocando",
+  }[sess.status] || sess.status || "";
+  if (statusLabel) {
+    top.appendChild(el("span", "media-status" + (isPlaying ? " playing" : ""), statusLabel));
+  }
+  meta.appendChild(top);
+  meta.appendChild(el("div", "media-title", sess.title || "Sem título"));
+  const sub = [sess.artist, sess.album].filter(Boolean).join(" · ");
+  if (sub) meta.appendChild(el("div", "media-artist", sub));
+
+  main.appendChild(cover);
+  main.appendChild(meta);
+  card.appendChild(main);
+
+  const controls = el("div", "media-controls");
+  const prevBtn = el("button", "ctrl-btn");
+  prevBtn.type = "button";
+  prevBtn.title = "Faixa anterior";
+  prevBtn.setAttribute("aria-label", "Faixa anterior");
+  prevBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>`;
+  prevBtn.onclick = () => sendMediaAction(sess.id, "previous", prevBtn);
+
+  const playBtn = el("button", "ctrl-btn primary");
+  playBtn.type = "button";
+  playBtn.title = isPlaying ? "Pausar" : "Reproduzir";
+  playBtn.setAttribute("aria-label", isPlaying ? "Pausar" : "Reproduzir");
+  playBtn.innerHTML = isPlaying
+    ? `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`
+    : `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+  playBtn.onclick = () => sendMediaAction(sess.id, "play_pause", playBtn);
+
+  const nextBtn = el("button", "ctrl-btn");
+  nextBtn.type = "button";
+  nextBtn.title = "Próxima faixa";
+  nextBtn.setAttribute("aria-label", "Próxima faixa");
+  nextBtn.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>`;
+  nextBtn.onclick = () => sendMediaAction(sess.id, "next", nextBtn);
+
+  controls.append(prevBtn, playBtn, nextBtn);
+  card.appendChild(controls);
+
+  if (typeof sess.audio_pid === "number" && typeof sess.app_volume === "number") {
+    const appRow = el("div", "app-vol-row");
+    appRow.appendChild(el("span", "", "App"));
+    const slider = el("input", "vol-slider");
+    slider.type = "range";
+    slider.min = "0";
+    slider.max = "100";
+    slider.step = "1";
+    slider.value = String(sess.app_volume);
+    slider.setAttribute("aria-label", `Volume de ${sess.app_name}`);
+    const val = el("span", "app-vol-val", sess.app_muted ? "mudo" : `${sess.app_volume}%`);
+
+    slider.addEventListener("pointerdown", (ev) => {
+      ev.stopPropagation();
+      draggingAppPid = sess.audio_pid;
+    });
+    slider.addEventListener("pointerup", () => { draggingAppPid = null; });
+    slider.addEventListener("pointercancel", () => { draggingAppPid = null; });
+    slider.addEventListener("input", () => {
+      val.textContent = `${slider.value}%`;
+      scheduleVolume("set", Number(slider.value), null, sess.audio_pid);
+    });
+    slider.addEventListener("change", () => {
+      draggingAppPid = null;
+      sendVolume({ action: "set", level: Number(slider.value), pid: sess.audio_pid });
+    });
+
+    appRow.append(slider, val);
+    card.appendChild(appRow);
+  }
+
+  return card;
+}
+
+function renderMedia(state) {
+  if (!state) return;
+  mediaState = state;
+
+  updateClockCover(state);
+
+  const hasPlaying = Boolean(state.has_playing);
+  els.mediaBtn.classList.toggle("has-playing", hasPlaying);
+
+  const vol = state.volume || {};
+  const available = Boolean(vol.available) && typeof vol.level === "number";
+  els.volSlider.disabled = !available;
+  els.volMute.classList.toggle("muted", Boolean(vol.muted));
+  updateVolumeIcon(Boolean(vol.muted), available ? vol.level : null);
+
+  if (!isDraggingVol) {
+    if (available) {
+      els.volSlider.value = String(vol.level);
+      els.volValue.textContent = vol.muted ? "Mudo" : `${vol.level}%`;
+    } else {
+      els.volValue.textContent = vol.muted ? "Mudo" : "--%";
+    }
+  }
+
+  if (els.mediaPanel.hidden) return;
+  if (draggingAppPid !== null) return;
+
+  const sessions = Array.isArray(state.sessions) ? state.sessions : [];
+  const frag = document.createDocumentFragment();
+  if (!sessions.length) {
+    const empty = el("div", "media-empty");
+    if (state.error) {
+      empty.textContent = state.error;
+    } else {
+      empty.textContent = "Nenhuma mídia em reprodução no PC no momento. Você ainda pode ajustar o volume acima.";
+    }
+    frag.appendChild(empty);
+  } else {
+    for (const s of sessions) {
+      frag.appendChild(makeMediaCard(s));
+    }
+  }
+  els.mediaList.replaceChildren(frag);
+}
+
+async function sendMediaAction(id, action, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await postJson("/api/media/control", { id, action });
+    if (res && res.state) renderMedia(res.state);
+  } catch (err) {
+    showToast(err.message || "Falha ao controlar mídia", true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function sendVolume(payload) {
+  try {
+    const res = await postJson("/api/media/volume", payload);
+    if (res && res.state) renderMedia(res.state);
+  } catch (err) {
+    showToast(err.message || "Falha ao ajustar volume", true);
+  }
+}
+
+function scheduleVolume(action, level, delta = null, pid = null) {
+  clearTimeout(volTimer);
+  volTimer = setTimeout(() => {
+    const body = { action };
+    if (level !== null) body.level = level;
+    if (delta !== null) body.delta = delta;
+    if (pid !== null) body.pid = pid;
+    sendVolume(body);
+  }, 90);
+}
+
+els.volMute.addEventListener("click", () => sendVolume({ action: "toggle_mute" }));
+els.volDown.addEventListener("click", () => sendVolume({ action: "step", delta: -5 }));
+els.volUp.addEventListener("click", () => sendVolume({ action: "step", delta: 5 }));
+
+els.volSlider.addEventListener("pointerdown", () => { isDraggingVol = true; });
+els.volSlider.addEventListener("pointerup", () => { isDraggingVol = false; });
+els.volSlider.addEventListener("pointercancel", () => { isDraggingVol = false; });
+els.volSlider.addEventListener("input", () => {
+  isDraggingVol = true;
+  els.volValue.textContent = `${els.volSlider.value}%`;
+  updateVolumeIcon(false, Number(els.volSlider.value));
+  scheduleVolume("set", Number(els.volSlider.value));
+});
+els.volSlider.addEventListener("change", () => {
+  isDraggingVol = false;
+  clearTimeout(volTimer);
+  sendVolume({ action: "set", level: Number(els.volSlider.value) });
+});
+
+/* ------------------------------------------------------------------ */
+/* menu de contexto: abrir programas no PC                             */
+/* ------------------------------------------------------------------ */
+async function loadPrograms(forceRefresh = false) {
+  if (programsLoading) return;
+  programsLoading = true;
+  if (!programsData || forceRefresh) {
+    els.programList.replaceChildren(el("div", "cm-empty", forceRefresh ? "Atualizando programas…" : "Carregando programas…"));
+  }
+  try {
+    const res = await fetch(`/api/programs?refresh=${forceRefresh ? 1 : 0}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`Erro ${res.status}`);
+    programsData = await res.json();
+    renderPrograms();
+  } catch (err) {
+    els.programList.replaceChildren(el("div", "cm-empty", "Não consegui carregar os programas: " + (err.message || err)));
+  } finally {
+    programsLoading = false;
+  }
+}
+
+function makeProgramRow(item) {
+  const row = el("div", "cm-item");
+  row.setAttribute("role", "none");
+
+  const launchBtn = el("button", "cm-launch");
+  launchBtn.type = "button";
+  launchBtn.setAttribute("role", "menuitem");
+
+  const badge = el("span", "cm-badge", (item.name || "?").trim().charAt(0).toUpperCase() || "?");
+  badge.style.setProperty("--c", item.color || "#6366f1");
+  launchBtn.append(badge, el("span", "cm-name", item.name));
+  launchBtn.onclick = () => launchProgram(item);
+
+  const pinBtn = el("button", "cm-pin" + (item.pinned ? " pinned" : ""));
+  pinBtn.type = "button";
+  pinBtn.title = item.kind === "custom" ? "Programa personalizado" : (item.pinned ? "Remover dos favoritos" : "Fixar nos favoritos");
+  pinBtn.setAttribute("aria-label", pinBtn.title);
+  pinBtn.textContent = item.pinned ? "★" : "☆";
+  if (item.kind === "custom") {
+    pinBtn.disabled = true;
+  } else {
+    pinBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      togglePin(item);
+    };
+  }
+
+  row.append(launchBtn, pinBtn);
+  return row;
+}
+
+function renderPrograms() {
+  if (!programsData) return;
+  const q = normText(els.programSearch.value);
+  const all = Array.isArray(programsData.all) ? programsData.all : [];
+  const frag = document.createDocumentFragment();
+
+  if (q) {
+    const filtered = all.filter(
+      (p) => normText(p.name).includes(q) || normText(p.category).includes(q)
+    );
+    if (!filtered.length) {
+      frag.appendChild(el("div", "cm-empty", "Nenhum programa encontrado."));
+    } else {
+      for (const item of filtered.slice(0, 60)) {
+        frag.appendChild(makeProgramRow(item));
+      }
+    }
+  } else {
+    const pinned = all.filter((p) => p.pinned);
+    const others = all.filter((p) => !p.pinned);
+    if (pinned.length) {
+      frag.appendChild(el("div", "cm-section", "Favoritos"));
+      for (const item of pinned) frag.appendChild(makeProgramRow(item));
+      if (others.length) frag.appendChild(el("div", "cm-divider"));
+    }
+    if (others.length) {
+      frag.appendChild(el("div", "cm-section", "Todos os programas"));
+      for (const item of others) frag.appendChild(makeProgramRow(item));
+    }
+    if (!pinned.length && !others.length) {
+      frag.appendChild(el("div", "cm-empty", "Nenhum programa encontrado no PC."));
+    }
+  }
+  els.programList.replaceChildren(frag);
+}
+
+async function launchProgram(item) {
+  closeContextMenu();
+  showToast(`Abrindo ${item.name}…`);
+  try {
+    const res = await postJson("/api/programs/launch", { id: item.id });
+    if (res && res.ok) {
+      showToast(`${res.name || item.name} iniciado no PC`);
+    }
+  } catch (err) {
+    showToast(err.message || `Falha ao abrir ${item.name}`, true);
+  }
+}
+
+async function togglePin(item) {
+  try {
+    const res = await postJson("/api/programs/pin", { id: item.id, pinned: !item.pinned });
+    if (res && res.ok) {
+      programsData = res;
+      renderPrograms();
+    }
+  } catch (err) {
+    showToast(err.message || "Falha ao atualizar favorito", true);
+  }
+}
+
+function positionContextMenu(x, y) {
+  const menu = els.contextMenu;
+  menu.hidden = false;
+  const pad = 10;
+  const rect = menu.getBoundingClientRect();
+  const maxLeft = Math.max(pad, window.innerWidth - rect.width - pad);
+  const maxTop = Math.max(pad, window.innerHeight - rect.height - pad);
+  const left = Math.min(Math.max(pad, x), maxLeft);
+  const top = Math.min(Math.max(pad, y), maxTop);
+  menu.style.left = `${left}px`;
+  menu.style.top = `${top}px`;
+}
+
+function openContextMenuAt(x, y) {
+  if (!els.mediaPanel.hidden) setMediaOpen(false);
+  els.menuBtn.classList.add("active");
+  els.menuBtn.setAttribute("aria-expanded", "true");
+  positionContextMenu(x, y);
+  if (!programsData) loadPrograms(false);
+  else renderPrograms();
+  setTimeout(() => {
+    if (window.matchMedia("(pointer: fine)").matches && window.innerWidth >= 700) {
+      els.programSearch.focus();
+    }
+  }, 20);
+}
+
+function closeContextMenu() {
+  if (els.contextMenu.hidden) return;
+  els.contextMenu.hidden = true;
+  els.menuBtn.classList.remove("active");
+  els.menuBtn.setAttribute("aria-expanded", "false");
+}
+
+els.menuBtn.addEventListener("click", (ev) => {
+  ev.stopPropagation();
+  if (!els.contextMenu.hidden) {
+    closeContextMenu();
+    return;
+  }
+  const r = els.menuBtn.getBoundingClientRect();
+  openContextMenuAt(r.right - 320, r.bottom + 8);
+});
+
+els.programsRefresh.addEventListener("click", () => loadPrograms(true));
+els.programSearch.addEventListener("input", () => renderPrograms());
+
+// Clique direito no desktop abre o menu de contexto de programas
+document.addEventListener("contextmenu", (ev) => {
+  if (ev.target.closest("input, textarea, img.preview, #lightbox")) return;
+  ev.preventDefault();
+  openContextMenuAt(ev.clientX, ev.clientY);
+});
+
+document.addEventListener("click", (ev) => {
+  if (!els.contextMenu.hidden && !ev.target.closest("#contextMenu") && !ev.target.closest("#menuBtn")) {
+    closeContextMenu();
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* relogio com capa da musica em reproducao ao fundo                   */
+/* ------------------------------------------------------------------ */
+function isSafeThumbUrl(url) {
+  return typeof url === "string" && url.startsWith("/api/media/thumb?");
+}
+
+function getClockSession(state) {
+  const sessions = state && Array.isArray(state.sessions) ? state.sessions : [];
+  if (!sessions.length) return null;
+  const playingWithCover = sessions.find((s) => s && s.status === "playing" && isSafeThumbUrl(s.thumbnail));
+  if (playingWithCover) return playingWithCover;
+  const playing = sessions.find((s) => s && s.status === "playing");
+  if (playing) return playing;
+  const current = sessions.find((s) => s && s.is_current);
+  if (current) return current;
+  const standby = sessions.find((s) => s && (s.status === "paused" || s.status === "opened" || s.status === "changing"));
+  return standby || null;
+}
+
+function applyClockBgImage(container, imgEl, url) {
+  if (!container || !imgEl) return;
+  if (!url) {
+    container.classList.remove("has-cover");
+    imgEl.removeAttribute("src");
+    return;
+  }
+  const loader = new Image();
+  loader.onload = () => {
+    if (currentClockCoverUrl === url) {
+      imgEl.src = url;
+      container.classList.add("has-cover");
+    }
+  };
+  loader.onerror = () => {
+    if (currentClockCoverUrl === url) {
+      container.classList.remove("has-cover");
+      imgEl.removeAttribute("src");
+    }
+  };
+  loader.src = url;
+}
+
+function updateClockCover(state) {
+  const active = getClockSession(state);
+  currentClockSessionId = active ? active.id : null;
+
+  const nextUrl = active && isSafeThumbUrl(active.thumbnail) ? active.thumbnail : "";
+  if (nextUrl !== currentClockCoverUrl) {
+    currentClockCoverUrl = nextUrl;
+    applyClockBgImage(els.clockWidget, els.clockWidgetBg, nextUrl);
+    applyClockBgImage(els.clockOverlay, els.clockOverlayBg, nextUrl);
+  }
+
+  const isPlaying = Boolean(active && active.status === "playing");
+  const PAUSE_SVG = `<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>`;
+  const PLAY_SVG = `<path d="M8 5v14l11-7z"/>`;
+  const iconSvg = isPlaying ? PAUSE_SVG : PLAY_SVG;
+  if (els.clockWidgetPlayIcon) els.clockWidgetPlayIcon.innerHTML = iconSvg;
+  if (els.clockPlayIcon) els.clockPlayIcon.innerHTML = iconSvg;
+
+  if (active) {
+    const title = active.title || active.app_name || "Sem título";
+    const sub = [active.artist, active.album].filter(Boolean).join(" · ") || active.app_name || "";
+    if (els.clockWidgetMedia) {
+      if (els.clockWidgetTitle) els.clockWidgetTitle.textContent = title;
+      if (els.clockWidgetArtist) els.clockWidgetArtist.textContent = sub;
+      els.clockWidgetMedia.hidden = false;
+    }
+    if (els.clockNowPlaying) {
+      els.clockTrackTitle.textContent = title;
+      els.clockTrackArtist.textContent = sub;
+      if (nextUrl && els.clockThumbWrap && els.clockThumbImg) {
+        els.clockThumbImg.src = nextUrl;
+        els.clockThumbWrap.hidden = false;
+      } else if (els.clockThumbWrap) {
+        els.clockThumbWrap.hidden = true;
+        if (els.clockThumbImg) els.clockThumbImg.removeAttribute("src");
+      }
+      els.clockNowPlaying.hidden = false;
+    }
+  } else {
+    if (els.clockWidgetMedia) els.clockWidgetMedia.hidden = true;
+    if (els.clockNowPlaying) els.clockNowPlaying.hidden = true;
+  }
+}
+
+function updateClockTime() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const ss = String(now.getSeconds()).padStart(2, "0");
+  const hm = `${hh}:${mm}`;
+  const secText = `:${ss}`;
+  const dateShort = now.toLocaleDateString("pt-BR", {
+    weekday: "short",
+    day: "numeric",
+    month: "long",
+  });
+  const dateFull = now.toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  if (els.clockWidgetTime) els.clockWidgetTime.textContent = hm;
+  if (els.clockWidgetSec) els.clockWidgetSec.textContent = secText;
+  if (els.clockWidgetDate) els.clockWidgetDate.textContent = dateShort;
+  if (els.clockBigTime) els.clockBigTime.textContent = hm;
+  if (els.clockBigSec) els.clockBigSec.textContent = secText;
+  if (els.clockBigDate) els.clockBigDate.textContent = dateFull;
+}
+
+async function requestClockWakeLock() {
+  if (!("wakeLock" in navigator) || clockWakeLock) return;
+  try {
+    clockWakeLock = await navigator.wakeLock.request("screen");
+    clockWakeLock.addEventListener("release", () => {
+      clockWakeLock = null;
+    });
+  } catch (_) {}
+}
+
+function releaseClockWakeLock() {
+  if (!clockWakeLock) return;
+  try {
+    clockWakeLock.release();
+  } catch (_) {}
+  clockWakeLock = null;
+}
+
+function setClockOpen(open) {
+  if (!els.clockOverlay) return;
+  els.clockOverlay.hidden = !open;
+  if (els.clockBtn) {
+    els.clockBtn.classList.toggle("active", open);
+    els.clockBtn.setAttribute("aria-expanded", String(open));
+  }
+  if (open) {
+    if (!els.mediaPanel.hidden) setMediaOpen(false);
+    closeContextMenu();
+    updateClockTime();
+    updateClockCover(mediaState);
+    requestClockWakeLock();
+  } else {
+    releaseClockWakeLock();
+  }
+}
+
+if (els.clockBtn) {
+  els.clockBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    setClockOpen(els.clockOverlay.hidden);
+  });
+}
+if (els.clockWidget) {
+  els.clockWidget.addEventListener("click", () => setClockOpen(true));
+}
+if (els.clockExpandBtn) {
+  els.clockExpandBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    setClockOpen(true);
+  });
+}
+if (els.clockCloseBtn) {
+  els.clockCloseBtn.addEventListener("click", () => setClockOpen(false));
+}
+if (els.clockNotifBadge) {
+  els.clockNotifBadge.addEventListener("click", () => setClockOpen(false));
+}
+if (els.clockPrev) {
+  els.clockPrev.addEventListener("click", () => sendMediaAction(currentClockSessionId, "previous", els.clockPrev));
+}
+if (els.clockPlayPause) {
+  els.clockPlayPause.addEventListener("click", () => sendMediaAction(currentClockSessionId, "play_pause", els.clockPlayPause));
+}
+if (els.clockNext) {
+  els.clockNext.addEventListener("click", () => sendMediaAction(currentClockSessionId, "next", els.clockNext));
+}
+if (els.clockWidgetPrev) {
+  els.clockWidgetPrev.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    sendMediaAction(currentClockSessionId, "previous", els.clockWidgetPrev);
+  });
+}
+if (els.clockWidgetPlay) {
+  els.clockWidgetPlay.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    sendMediaAction(currentClockSessionId, "play_pause", els.clockWidgetPlay);
+  });
+}
+if (els.clockWidgetNext) {
+  els.clockWidgetNext.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    sendMediaAction(currentClockSessionId, "next", els.clockWidgetNext);
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* lightbox da imagem                                                  */
+/* ------------------------------------------------------------------ */
+function openLightbox(src) {
+  els.lightboxImg.src = src;
+  els.lightbox.hidden = false;
+}
+function closeLightbox() {
+  els.lightbox.hidden = true;
+  els.lightboxImg.src = "";
+}
+els.lightbox.addEventListener("click", closeLightbox);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    closeLightbox();
+    closeContextMenu();
+    if (els.clockOverlay && !els.clockOverlay.hidden) setClockOpen(false);
+    if (!els.mediaPanel.hidden) setMediaOpen(false);
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* PWA: instalar como app (sem barra do navegador)                     */
+/* ------------------------------------------------------------------ */
+let deferredInstall = null;
+
+function isStandalone() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    window.matchMedia("(display-mode: minimal-ui)").matches ||
+    window.navigator.standalone === true
+  );
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstall = event;
+  if (isStandalone()) return;
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem("companion_install_hidden") === "1";
+  } catch (_) {}
+  if (!dismissed) els.installBar.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  els.installBar.hidden = true;
+});
+
+els.installBtn.addEventListener("click", async () => {
+  if (!deferredInstall) return;
+  els.installBar.hidden = true;
+  deferredInstall.prompt();
+  try {
+    const choice = await deferredInstall.userChoice;
+    console.log("instalacao:", choice && choice.outcome);
+  } catch (_) {}
+  deferredInstall = null;
+});
+
+els.installClose.addEventListener("click", () => {
+  els.installBar.hidden = true;
+  try {
+    localStorage.setItem("companion_install_hidden", "1");
+  } catch (_) {}
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("service worker nao registrou:", err));
+}
+
+/* ------------------------------------------------------------------ */
+/* inicio                                                              */
+/* ------------------------------------------------------------------ */
+if (isStandalone()) document.body.classList.add("standalone");
+updateClockTime();
+setInterval(updateClockTime, 1000);
+setInterval(refreshTimes, 20000);
+
+// Quando o celular volta da tela bloqueada / segundo plano, revalida SSE e estado
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    updateClockTime();
+    if (els.clockOverlay && !els.clockOverlay.hidden) {
+      requestClockWakeLock();
+    }
+    syncOnce();
+    if (!eventSource || eventSource.readyState === EventSource.CLOSED) {
+      connect();
+    }
+  }
+});
+
+// Fallback caso o SSE esteja caido
+setInterval(() => {
+  if (!sseConnected) syncOnce();
+}, 4000);
+
+loadTitle();
+if (new URLSearchParams(location.search).has("snapshot")) {
+  syncOnce();
+} else {
+  connect();
+}

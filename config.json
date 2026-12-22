@@ -1,0 +1,6 @@
+{
+  "port": 8100,
+  "poll_seconds": 1.0,
+  "max_items": 60,
+  "title": "Companion"
+}

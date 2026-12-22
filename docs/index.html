@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Companion — espelho de notificações, relógio com capa da música, controles de mídia e launcher de programas do Windows no celular via USB. Instalador nativo em Rust." />
+  <title>Companion — Seu PC Windows na palma da mão</title>
+  <link rel="icon" type="image/png" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#topo">
+        <img src="assets/icon-192.png" alt="Logo Companion" width="32" height="32" />
+        <span>Companion</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#recursos">Recursos</a>
+        <a href="#como-usar">Como funciona</a>
+        <a href="#compilar">Compilar</a>
+        <a id="navGithub" href="https://github.com/fispo/notify.me" target="_blank" rel="noopener">GitHub</a>
+        <button id="themeToggle" class="theme-btn" type="button" title="Alternar tema claro/escuro" aria-label="Alternar tema claro ou escuro">
+          <span id="themeIcon" aria-hidden="true">☀</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="topo">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="badge">
+            <span class="dot"></span>
+            <span id="versionBadge">v2.1.0 · Rust nativo · Windows 10/11</span>
+          </div>
+          <h1>Seu Windows ao vivo no celular, <span>sem scripts e sem nuvem.</span></h1>
+          <p class="lead">
+            Espelhe notificações sobre o papel de parede do seu desktop, controle músicas e volume com um relógio elegante com a capa do álbum e abra programas do PC direto pelo cabo USB.
+          </p>
+          <div class="cta-row">
+            <a id="downloadBtn" class="btn primary" href="https://github.com/fispo/notify.me/releases/latest">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Baixar Instalador (Windows)</span>
+            </a>
+            <a id="githubBtn" class="btn secondary" href="https://github.com/fispo/notify.me" target="_blank" rel="noopener">
+              Código no GitHub
+            </a>
+          </div>
+          <p id="releaseMeta" class="release-meta">
+            Instalador único <code>CompanionSetup.exe</code> · 100% local via USB · Sem conta, sem telemetria.
+          </p>
+        </div>
+
+        <div class="hero-visual" aria-label="Prévia interativa do Companion no celular">
+          <div class="phone-frame">
+            <div class="phone-wallpaper" aria-hidden="true"></div>
+            <div class="phone-notch" aria-hidden="true"></div>
+            <div class="phone-screen">
+              <div class="mock-header">
+                <div class="mock-brand">
+                  <img src="assets/icon-192.png" alt="" width="24" height="24" />
+                  <div>
+                    <strong>Companion</strong>
+                    <span>2 notificações no PC</span>
+                  </div>
+                </div>
+                <span class="mock-live">● ao vivo</span>
+              </div>
+
+              <div class="mock-clock">
+                <div class="mock-clock-cover" aria-hidden="true"></div>
+                <div class="mock-clock-content">
+                  <div class="mock-digits">
+                    <span id="mockTime">09:41</span><span id="mockSec" class="mock-sec">:00</span>
+                  </div>
+                  <div id="mockDate" class="mock-date">segunda-feira, 21 de dez</div>
+                  <div class="mock-media-bar">
+                    <div class="mock-track">
+                      <strong>Midnight City</strong>
+                      <span>M83 · Hurry Up, We're Dreaming</span>
+                    </div>
+                    <div class="mock-btns" aria-hidden="true">
+                      <span>‹</span>
+                      <span class="play">⏸</span>
+                      <span>›</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mock-card">
+                <div class="mock-avatar" style="--c:#22c55e">W</div>
+                <div class="mock-body">
+                  <div class="mock-top"><span>WHATSAPP</span><span>agora</span></div>
+                  <strong>Ana</strong>
+                  <p>Cheguei! Me avisa quando sair.</p>
+                </div>
+              </div>
+
+              <div class="mock-card">
+                <div class="mock-avatar" style="--c:#3b82f6">O</div>
+                <div class="mock-body">
+                  <div class="mock-top"><span>OUTLOOK</span><span>há 2 min</span></div>
+                  <strong>Release v2.1.0 publicada</strong>
+                  <p>CompanionSetup.exe pronto para download.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recursos" class="section">
+      <div class="container">
+        <h2>Tudo o que importa, sem complicação</h2>
+        <p class="section-sub">Projetado para ser leve, seguro e parecer uma extensão nativa do seu Windows.</p>
+
+        <div class="grid-3">
+          <article class="feature-card">
+            <div class="f-icon">🎨</div>
+            <h3>Tema e Wallpaper do Windows</h3>
+            <p>Acompanha automaticamente o modo Claro/Escuro, a cor de destaque (Accent Color) e exibe o papel de parede da área de trabalho ao fundo.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🕒</div>
+            <h3>Relógio com Capa da Música</h3>
+            <p>Widget na tela principal e modo tela cheia (StandBy) com a capa do álbum em reprodução e controles rápidos de anterior, play/pause e próxima.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🔔</div>
+            <h3>Notificações ao Vivo</h3>
+            <p>Lê diretamente a central de notificações do Windows com atualização instantânea via SSE, ícones reais dos apps e visualização de imagens.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🎚️</div>
+            <h3>Mídias &amp; Volume por App</h3>
+            <p>Controle o volume geral do PC e de cada aplicativo de áudio individualmente, além de trocar faixas em Spotify, navegadores e players.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🚀</div>
+            <h3>Launcher Nativo</h3>
+            <p>Descobre os aplicativos do Menu Iniciar via Shell COM nativo, permite busca sem acentos e fixa seus favoritos com segurança por allowlist.</p>
+          </article>
+
+          <article class="feature-card">
+            <div class="f-icon">🛡️</div>
+            <h3>Segurança 100% Local</h3>
+            <p>Roda apenas em <code>127.0.0.1</code> via cabo USB (<code>adb reverse</code>), com proteção contra DNS rebinding, CSRF, SSRF e cabeçalhos CSP estritos.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="como-usar" class="section alt">
+      <div class="container">
+        <h2>Pronto em 3 passos</h2>
+        <p class="section-sub">Nada de arquivos <code>.bat</code>, PowerShell ou Python. Basta instalar e usar pelo ícone na bandeja do Windows.</p>
+
+        <div class="steps">
+          <div class="step">
+            <div class="step-num">1</div>
+            <h3>Instale o Companion</h3>
+            <p>Baixe e execute o <strong>CompanionSetup.exe</strong>. Ele já inclui o binário nativo em Rust e o <code>adb</code>, cria os atalhos e pode iniciar junto com o Windows.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <h3>Conecte o celular</h3>
+            <p>Ligue o cabo USB com a Depuração USB ativa, clique com o botão direito no ícone do <strong>Companion</strong> perto do relógio e selecione <em>Conectar celular (USB)</em>.</p>
+          </div>
+          <div class="step">
+            <div class="step-num">3</div>
+            <h3>Instale como App</h3>
+            <p>Na primeira abertura pelo Chrome do celular, toque em <strong>Instalar app</strong> para usá-lo em tela cheia como um aplicativo dedicado.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="compilar" class="section">
+      <div class="container">
+        <div class="dev-box">
+          <div>
+            <h2>Compilar o instalador a partir do GitHub</h2>
+            <p>Prefere gerar o <code>CompanionSetup.exe</code> você mesmo ou publicar via CI/CD? O projeto traz script PowerShell pronto e workflow do GitHub Actions.</p>
+          </div>
+          <pre class="code-block"><code>git clone https://github.com/fispo/notify.me.git
+cd notify.me
+.\installer\build-installer.ps1</code></pre>
+          <p class="dev-note">
+            Saída: <code>dist\CompanionSetup.exe</code> + <code>dist\SHA256SUMS.txt</code>. Ao enviar uma tag <code>v*</code> para o GitHub, o workflow <code>release.yml</code> compila, testa e publica a Release automaticamente.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Companion · Feito em Rust para Windows</span>
+      <span>100% local · Sem rastreadores</span>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
