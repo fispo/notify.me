@@ -485,7 +485,7 @@ async fn validation_and_core_get_endpoints() {
             assert!(html.contains("clockOverlay"));
             assert!(html.contains("desktopWallpaperBg"));
             assert!(html.contains("mediaBackdrop"));
-            assert!(html.contains("app.js?v=7"));
+            assert!(html.contains("app.js?v="));
         }
     }
 }
@@ -534,4 +534,267 @@ async fn theme_endpoints_and_sandbox_csp() {
         wp_resp.headers().get(header::CONTENT_SECURITY_POLICY).unwrap(),
         "default-src 'none'; sandbox"
     );
+}
+
+#[tokio::test]
+async fn system_stats_returns_valid_fields() {
+    let app = make_test_app();
+
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/stats")
+                .header(header::HOST, "localhost:8100")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    assert_eq!(
+        resp.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
+        "nosniff"
+    );
+    assert!(resp.headers().get(header::CONTENT_SECURITY_POLICY).is_some());
+
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert!(json["ram_percent"].is_u64());
+    assert!(json["ram_percent"].as_u64().unwrap() <= 100);
+    assert!(json["ram_used_mb"].is_u64());
+    assert!(json["ram_total_mb"].is_u64());
+    assert!(json["battery_percent"].is_null() || json["battery_percent"].as_u64().unwrap() <= 100);
+    assert!(json["on_ac_power"].is_null() || json["on_ac_power"].is_boolean());
+    assert!(json["uptime_secs"].is_u64());
+}
+
+#[tokio::test]
+async fn system_action_validation_csrf_and_host_guard() {
+    let app = make_test_app();
+
+    // Spoofed Host blocked on GET /api/system/stats
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/system/stats")
+                .header(header::HOST, "evil.example:8100")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Spoofed Host blocked on POST /api/system/action
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "evil.example:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "lock"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Cross-origin CSRF blocked on POST /api/system/action
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "https://evil.example")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "lock"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Sec-Fetch-Site: cross-site blocked on POST /api/system/action
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "localhost:8100")
+                .header("sec-fetch-site", "cross-site")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "screen_off"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+
+    // Invalid action -> 422
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "http://localhost:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "shutdown"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+
+    // Unexpected extra field -> 422
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "http://localhost:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"action": "lock", "cmd": "calc.exe"}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn rate_limiter_blocks_burst_with_429() {
+    let app = make_test_app();
+
+    // Cross-origin CSRF attempts must be rejected with 403 and must not consume quota.
+    for _ in 0..12 {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/system/action")
+                    .header(header::HOST, "localhost:8100")
+                    .header(header::ORIGIN, "https://attacker.example")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"action": "invalid"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+    }
+
+    // First 10 allowed requests hit validation (422), 11th returns 429.
+    for i in 0..10 {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/system/action")
+                    .header(header::HOST, "localhost:8100")
+                    .header(header::ORIGIN, "http://localhost:8100")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"action": "invalid"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "request {i} should pass rate limit"
+        );
+    }
+
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "http://localhost:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "invalid"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        resp.headers().get(header::X_CONTENT_TYPE_OPTIONS).unwrap(),
+        "nosniff"
+    );
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let json: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(json["ok"], false);
+    assert_eq!(json["error"], "Muitas requisicoes; aguarde alguns segundos");
+
+    // Trailing slash variant shares the same bucket and cannot bypass rate limit.
+    let resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/system/action/")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "http://localhost:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"action": "invalid"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+
+    // /api/programs/launch has its own bucket: 10 allowed (404), 11th -> 429.
+    for i in 0..10 {
+        let resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/programs/launch")
+                    .header(header::HOST, "localhost:8100")
+                    .header(header::ORIGIN, "http://localhost:8100")
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(json!({"id": "nao-existe"}).to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            resp.status(),
+            StatusCode::NOT_FOUND,
+            "launch request {i} should pass rate limit"
+        );
+    }
+
+    let resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/programs/launch")
+                .header(header::HOST, "localhost:8100")
+                .header(header::ORIGIN, "http://localhost:8100")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(json!({"id": "nao-existe"}).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
 }

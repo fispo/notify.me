@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" href="/static/icons/icon-192.png" />
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
-  <link rel="stylesheet" href="/static/style.css?v=7" />
+  <link rel="stylesheet" href="/static/style.css?v=8" />
 </head>
 <body>
   <div id="desktopBg" class="desktop-bg" aria-hidden="true">
@@ -57,6 +57,12 @@
             <circle cx="18" cy="16" r="3" />
           </svg>
           <span class="play-badge" aria-hidden="true"></span>
+        </button>
+
+        <button id="actionsBtn" class="icon-btn" type="button" title="Ações rápidas do PC" aria-label="Ações rápidas do PC" aria-expanded="false" aria-controls="actionsPanel">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
         </button>
 
         <button id="menuBtn" class="icon-btn" type="button" title="Abrir programas no PC" aria-label="Abrir programas no PC" aria-haspopup="menu" aria-expanded="false" aria-controls="contextMenu">
@@ -122,6 +128,47 @@
       </div>
     </section>
 
+    <!-- Estatísticas rápidas do PC (RAM, Bateria se presente, Uptime) -->
+    <div id="statsBar" class="stats-bar" aria-label="Estatísticas do PC" hidden>
+      <div id="statRam" class="stat-pill" hidden>
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="7" width="18" height="10" rx="2" />
+          <line x1="7" y1="11" x2="7" y2="13" />
+          <line x1="12" y1="11" x2="12" y2="13" />
+          <line x1="17" y1="11" x2="17" y2="13" />
+        </svg>
+        <span id="statRamText">RAM --%</span>
+      </div>
+      <div id="statBat" class="stat-pill" hidden>
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="7" width="18" height="10" rx="2" />
+          <line x1="22" y1="10" x2="22" y2="14" />
+          <rect x="5" y="10" width="9" height="4" rx="0.5" fill="currentColor" stroke="none" />
+        </svg>
+        <span id="statBatText">--%</span>
+      </div>
+      <div id="statUptime" class="stat-pill" hidden>
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <polyline points="12 7 12 12 15 14" />
+        </svg>
+        <span id="statUptimeText">--</span>
+      </div>
+    </div>
+
+    <!-- Barra compacta de filtro e restauração de notificações -->
+    <div id="feedToolbar" class="feed-toolbar" hidden>
+      <div class="feed-search-wrap">
+        <svg class="feed-search-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="20" y1="20" x2="16.2" y2="16.2" />
+        </svg>
+        <input id="notifSearch" class="feed-search" type="search" placeholder="Filtrar notificações…" autocomplete="off" spellcheck="false" aria-label="Filtrar notificações" />
+        <button id="notifSearchClear" class="feed-search-clear" type="button" aria-label="Limpar filtro" hidden>✕</button>
+      </div>
+      <button id="restoreDismissedBtn" class="restore-btn" type="button" hidden>Restaurar ocultas</button>
+    </div>
+
     <main id="feed" aria-live="polite"></main>
 
     <footer>
@@ -152,6 +199,60 @@
     </div>
 
     <div id="mediaList" class="media-list"></div>
+  </section>
+
+  <!-- Backdrop e painel flutuante de ações rápidas do PC -->
+  <div id="actionsBackdrop" class="media-backdrop" hidden></div>
+  <section id="actionsPanel" class="media-panel actions-panel" role="dialog" aria-modal="true" aria-label="Ações rápidas do PC" hidden>
+    <div class="media-panel-head">
+      <span class="media-panel-title">Ações Rápidas</span>
+      <button id="actionsClose" class="mini-close" type="button" aria-label="Fechar ações rápidas">✕</button>
+    </div>
+
+    <div class="quick-actions">
+      <button id="actLock" class="qa-btn qa-lock" type="button">
+        <span class="qa-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+        </span>
+        <span class="qa-copy">
+          <span id="actLockTitle" class="qa-title">Bloquear PC</span>
+          <span id="actLockSub" class="qa-sub">Bloqueia a sessão do Windows</span>
+        </span>
+      </button>
+
+      <button id="actScreenOff" class="qa-btn" type="button">
+        <span class="qa-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="4" width="20" height="13" rx="2" />
+            <line x1="8" y1="20" x2="16" y2="20" />
+            <line x1="12" y1="17" x2="12" y2="20" />
+            <line x1="4" y1="6" x2="20" y2="15" />
+          </svg>
+        </span>
+        <span class="qa-copy">
+          <span class="qa-title">Desligar Monitor</span>
+          <span class="qa-sub">Coloca a tela em espera</span>
+        </span>
+      </button>
+
+      <button id="actAdbConnect" class="qa-btn" type="button">
+        <span class="qa-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="7" y="2" width="10" height="20" rx="2" />
+            <line x1="11" y1="18" x2="13" y2="18" />
+          </svg>
+        </span>
+        <span class="qa-copy">
+          <span class="qa-title">Conectar Celular (USB)</span>
+          <span class="qa-sub">Reconecta o túnel ADB via USB</span>
+        </span>
+      </button>
+    </div>
+
+    <div class="qa-hint">O bloqueio pede uma confirmação de dois toques para evitar cliques acidentais.</div>
   </section>
 
   <!-- Menu de contexto: abrir programas no PC -->
@@ -214,6 +315,6 @@
     </div>
   </section>
 
-  <script src="/static/app.js?v=7"></script>
+  <script src="/static/app.js?v=8"></script>
 </body>
 </html>

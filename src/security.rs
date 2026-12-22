@@ -1,6 +1,8 @@
+use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use axum::extract::{Request, State};
 use axum::http::{header, HeaderValue, Method, StatusCode};
@@ -16,7 +18,65 @@ use crate::server::AppState;
 
 pub const MAX_REMOTE_IMAGE_BYTES: usize = 12 * 1024 * 1024;
 pub const MAX_LOCAL_IMAGE_BYTES: u64 = 12 * 1024 * 1024;
+pub const RATE_LIMIT_MAX_REQUESTS: usize = 10;
+pub const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(10);
 const MAX_REDIRECTS: usize = 3;
+
+#[derive(Debug)]
+pub struct RateLimiter {
+    max_requests: usize,
+    window: Duration,
+    buckets: Mutex<HashMap<&'static str, VecDeque<Instant>>>,
+}
+
+impl Default for RateLimiter {
+    fn default() -> Self {
+        Self::new(RATE_LIMIT_MAX_REQUESTS, RATE_LIMIT_WINDOW)
+    }
+}
+
+impl RateLimiter {
+    pub fn new(max_requests: usize, window: Duration) -> Self {
+        Self {
+            max_requests,
+            window,
+            buckets: Mutex::new(HashMap::new()),
+        }
+    }
+
+    pub fn check(&self, key: &'static str) -> bool {
+        let now = Instant::now();
+        let mut map = self
+            .buckets
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let deque = map.entry(key).or_default();
+        while let Some(&front) = deque.front() {
+            if now.duration_since(front) >= self.window {
+                deque.pop_front();
+            } else {
+                break;
+            }
+        }
+        if deque.len() >= self.max_requests {
+            return false;
+        }
+        deque.push_back(now);
+        true
+    }
+}
+
+fn rate_limit_bucket(method: &Method, path: &str) -> Option<&'static str> {
+    if *method != Method::POST {
+        return None;
+    }
+    match path.trim_end_matches('/') {
+        "/api/programs/launch" => Some("programs_launch"),
+        "/api/system/action" => Some("system_action"),
+        "/api/adb/connect" => Some("adb_connect"),
+        _ => None,
+    }
+}
 
 const ALLOWED_IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "gif", "bmp", "ico", "webp"];
 const ALLOWED_RASTER_CONTENT_TYPES: &[&str] = &[
@@ -212,6 +272,26 @@ pub async fn host_and_csrf_guard(
                 apply_security_headers(&mut resp, &path);
                 return resp;
             }
+        }
+    }
+
+    // 3. Sliding-window rate limit on sensitive POST routes (after Host/CSRF checks)
+    if let Some(bucket) = rate_limit_bucket(req.method(), &path) {
+        if !state.rate_limiter.check(bucket) {
+            let mut resp = (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({
+                    "ok": false,
+                    "error": "Muitas requisicoes; aguarde alguns segundos"
+                })),
+            )
+                .into_response();
+            resp.headers_mut().insert(
+                header::RETRY_AFTER,
+                HeaderValue::from_static("10"),
+            );
+            apply_security_headers(&mut resp, &path);
+            return resp;
         }
     }
 

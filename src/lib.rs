@@ -5,5 +5,6 @@ pub mod media;
 pub mod notifications;
 pub mod security;
 pub mod server;
+pub mod system;
 pub mod theme;
 pub mod tray;

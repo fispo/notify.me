@@ -23,7 +23,10 @@ use crate::config::AppConfig;
 use crate::launcher::ProgramLauncher;
 use crate::media::{self, control_session, MediaAction, MediaStore};
 use crate::notifications::{ImageSource, NotificationStore};
-use crate::security::{detect_safe_raster_mime, host_and_csrf_guard, validate_local_image_path};
+use crate::security::{
+    detect_safe_raster_mime, host_and_csrf_guard, validate_local_image_path, RateLimiter,
+};
+use crate::system::{self, SystemAction};
 use crate::theme::ThemeStore;
 
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
@@ -50,6 +53,7 @@ pub struct AppState {
     pub static_dir: PathBuf,
     pub sse_tx: broadcast::Sender<(String, String)>,
     pub sse_clients: Arc<AtomicUsize>,
+    pub rate_limiter: Arc<RateLimiter>,
 }
 
 impl AppState {
@@ -97,6 +101,7 @@ impl AppState {
             static_dir,
             sse_tx,
             sse_clients: Arc::new(AtomicUsize::new(0)),
+            rate_limiter: Arc::new(RateLimiter::default()),
         }
     }
 
@@ -131,6 +136,8 @@ pub fn build_router(state: AppState) -> Router {
         .route("/api/programs", get(get_programs))
         .route("/api/programs/launch", post(post_launch_program))
         .route("/api/programs/pin", post(post_pin_program))
+        .route("/api/system/stats", get(get_system_stats))
+        .route("/api/system/action", post(post_system_action))
         .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -777,6 +784,62 @@ async fn post_pin_program(
                 StatusCode::INTERNAL_SERVER_ERROR
             };
             (status, Json(json!({ "ok": false, "error": err }))).into_response()
+        }
+    }
+}
+
+async fn get_system_stats() -> Response {
+    let stats = tokio::task::spawn_blocking(system::get_system_stats)
+        .await
+        .unwrap_or(system::SystemStats {
+            ram_percent: 0,
+            ram_used_mb: 0,
+            ram_total_mb: 0,
+            battery_percent: None,
+            on_ac_power: None,
+            uptime_secs: 0,
+        });
+    Json(stats).into_response()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SystemActionRequest {
+    action: SystemAction,
+}
+
+async fn post_system_action(body_bytes: axum::body::Bytes) -> Response {
+    let body: SystemActionRequest = match serde_json::from_slice(&body_bytes) {
+        Ok(b) => b,
+        Err(_) => {
+            return (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                Json(json!({
+                    "ok": false,
+                    "error": "Acao invalida; use 'lock' ou 'screen_off'"
+                })),
+            )
+                .into_response();
+        }
+    };
+
+    let action = body.action;
+    let res = tokio::task::spawn_blocking(move || system::execute_system_action(action))
+        .await
+        .unwrap_or_else(|_| Err("Falha interna ao executar acao de sistema".to_string()));
+
+    match res {
+        Ok(()) => {
+            info!("Acao de sistema executada: {}", action.as_str());
+            Json(json!({ "ok": true, "action": action.as_str() })).into_response()
+        }
+        Err(err) => {
+            warn!("Falha ao executar acao de sistema '{}': {err}", action.as_str());
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(json!({ "ok": false, "error": err })),
+            )
+                .into_response()
         }
     }
 }

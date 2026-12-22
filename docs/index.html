@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Companion — espelho de notificações, relógio com capa da música, controles de mídia e launcher de programas do Windows no celular via USB. Instalador nativo em Rust." />
+  <meta name="description" content="Companion — espelho de notificações, relógio com capa da música, controles de mídia, ações rápidas e launcher de programas do Windows no celular via USB. Instalador nativo em Rust." />
   <title>Companion — Seu PC Windows na palma da mão</title>
   <link rel="icon" type="image/png" href="assets/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
@@ -15,7 +15,8 @@
         <img src="assets/icon-192.png" alt="Logo Companion" width="32" height="32" />
         <span>Companion</span>
       </a>
-      <nav class="nav-links">
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="#telas">Telas</a>
         <a href="#recursos">Recursos</a>
         <a href="#como-usar">Como funciona</a>
         <a href="#compilar">Compilar</a>
@@ -32,12 +33,12 @@
       <div class="container hero-grid">
         <div class="hero-copy">
           <div class="badge">
-            <span class="dot"></span>
+            <span class="dot" aria-hidden="true"></span>
             <span id="versionBadge">v2.1.0 · Rust nativo · Windows 10/11</span>
           </div>
           <h1>Seu Windows ao vivo no celular, <span>sem scripts e sem nuvem.</span></h1>
           <p class="lead">
-            Espelhe notificações sobre o papel de parede do seu desktop, controle músicas e volume com um relógio elegante com a capa do álbum e abra programas do PC direto pelo cabo USB.
+            Espelhe notificações sobre o papel de parede do seu desktop, controle músicas e volume por app, use o relógio StandBy com capa do álbum, execute ações rápidas e abra programas do PC direto pelo cabo USB.
           </p>
           <div class="cta-row">
             <a id="downloadBtn" class="btn primary" href="https://github.com/fispo/notify.me/releases/latest">
@@ -48,7 +49,8 @@
               </svg>
               <span>Baixar Instalador (Windows)</span>
             </a>
-            <a id="githubBtn" class="btn secondary" href="https://github.com/fispo/notify.me" target="_blank" rel="noopener">
+            <a class="btn secondary" href="#telas">Ver todas as telas</a>
+            <a id="githubBtn" class="btn secondary ghost" href="https://github.com/fispo/notify.me" target="_blank" rel="noopener">
               Código no GitHub
             </a>
           </div>
@@ -57,7 +59,7 @@
           </p>
         </div>
 
-        <div class="hero-visual" aria-label="Prévia interativa do Companion no celular">
+        <div class="hero-visual" aria-label="Prévia do Companion no celular">
           <div class="phone-frame">
             <div class="phone-wallpaper" aria-hidden="true"></div>
             <div class="phone-notch" aria-hidden="true"></div>
@@ -65,7 +67,7 @@
               <div class="mock-header">
                 <div class="mock-brand">
                   <img src="assets/icon-192.png" alt="" width="24" height="24" />
-                  <div>
+                  <div class="mock-brand-text">
                     <strong>Companion</strong>
                     <span>2 notificações no PC</span>
                   </div>
@@ -95,7 +97,7 @@
               </div>
 
               <div class="mock-card">
-                <div class="mock-avatar" style="--c:#22c55e">W</div>
+                <div class="mock-avatar mock-av-green" aria-hidden="true">W</div>
                 <div class="mock-body">
                   <div class="mock-top"><span>WHATSAPP</span><span>agora</span></div>
                   <strong>Ana</strong>
@@ -104,7 +106,7 @@
               </div>
 
               <div class="mock-card">
-                <div class="mock-avatar" style="--c:#3b82f6">O</div>
+                <div class="mock-avatar mock-av-blue" aria-hidden="true">O</div>
                 <div class="mock-body">
                   <div class="mock-top"><span>OUTLOOK</span><span>há 2 min</span></div>
                   <strong>Release v2.1.0 publicada</strong>
@@ -117,6 +119,444 @@
       </div>
     </section>
 
+    <!-- Nova seção interativa: Principais Telas -->
+    <section id="telas" class="section alt showcase-section">
+      <div class="container">
+        <div class="showcase-head">
+          <h2>Principais telas do Companion</h2>
+          <p class="section-sub">
+            Explore cada tela do aplicativo em prévias interativas. Tudo se adapta automaticamente a telas compactas e acompanha o tema Claro/Escuro do Windows.
+          </p>
+        </div>
+
+        <div class="showcase-tabs" role="tablist" aria-label="Principais telas do Companion">
+          <button
+            id="tab-notificacoes"
+            class="showcase-tab active"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-notificacoes"
+            data-screen="notificacoes"
+          >
+            <span class="tab-num" aria-hidden="true">1</span>
+            <span class="tab-label">Notificações</span>
+          </button>
+          <button
+            id="tab-standby"
+            class="showcase-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-standby"
+            data-screen="standby"
+            tabindex="-1"
+          >
+            <span class="tab-num" aria-hidden="true">2</span>
+            <span class="tab-label">Relógio StandBy</span>
+          </button>
+          <button
+            id="tab-midia"
+            class="showcase-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-midia"
+            data-screen="midia"
+            tabindex="-1"
+          >
+            <span class="tab-num" aria-hidden="true">3</span>
+            <span class="tab-label">Mídias &amp; Volume</span>
+          </button>
+          <button
+            id="tab-launcher"
+            class="showcase-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-launcher"
+            data-screen="launcher"
+            tabindex="-1"
+          >
+            <span class="tab-num" aria-hidden="true">4</span>
+            <span class="tab-label">Launcher PC</span>
+          </button>
+          <button
+            id="tab-acoes"
+            class="showcase-tab"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-acoes"
+            data-screen="acoes"
+            tabindex="-1"
+          >
+            <span class="tab-num" aria-hidden="true">5</span>
+            <span class="tab-label">Ações &amp; Bandeja</span>
+          </button>
+        </div>
+
+        <div class="showcase-stage">
+          <!-- Tela 1: Central de Notificações + Wallpaper + Widget de Relógio -->
+          <div id="panel-notificacoes" class="showcase-panel active" role="tabpanel" aria-labelledby="tab-notificacoes">
+            <div class="showcase-info">
+              <span class="screen-kicker">Tela 01 · Principal</span>
+              <h3>Central de Notificações, Wallpaper e Relógio</h3>
+              <p>
+                A tela inicial espelha o papel de parede do seu desktop com vidro fosco, exibe a barra compacta de RAM, bateria e uptime, traz o widget de relógio com capa da música e entrega notificações do Windows ao vivo via SSE.
+              </p>
+              <ul class="screen-points">
+                <li>Busca rápida e descarte local de notificações (com restauração)</li>
+                <li>Widget de relógio integrado com capa do álbum e controles</li>
+                <li>Tema Claro/Escuro e cor de destaque sincronizados com o PC</li>
+                <li>Auto-escala fluida para celulares de 320px a telas grandes</li>
+              </ul>
+              <p class="screen-tip">Experimente: filtre ou descarte uma notificação na prévia ao lado.</p>
+            </div>
+
+            <div class="showcase-preview">
+              <div class="phone-frame showcase-phone">
+                <div class="phone-wallpaper wp-windows" aria-hidden="true"></div>
+                <div class="phone-notch" aria-hidden="true"></div>
+                <div class="phone-screen">
+                  <div class="mock-header compact">
+                    <div class="mock-brand">
+                      <img src="assets/icon-192.png" alt="" width="22" height="22" />
+                      <div class="mock-brand-text">
+                        <strong>Companion</strong>
+                        <span id="demoNotifCount">3 notificações no PC</span>
+                      </div>
+                    </div>
+                    <div class="mock-header-icons" aria-hidden="true">
+                      <span class="mock-mini-btn">◔</span>
+                      <span class="mock-mini-btn">♪</span>
+                      <span class="mock-mini-btn">⊞</span>
+                      <span class="mock-mini-btn">⚡</span>
+                    </div>
+                  </div>
+
+                  <div class="mock-stats-strip" aria-label="Resumo do sistema">
+                    <span class="mock-stat-pill">RAM <strong>48%</strong></span>
+                    <span class="mock-stat-pill">BAT <strong>82%</strong></span>
+                    <span class="mock-stat-pill">UP <strong>3h 14m</strong></span>
+                  </div>
+
+                  <div class="mock-clock">
+                    <div class="mock-clock-cover" aria-hidden="true"></div>
+                    <div class="mock-clock-content">
+                      <div class="mock-clock-top">
+                        <div class="mock-digits">
+                          <span class="live-hhmm">09:41</span><span class="mock-sec live-ss">:00</span>
+                        </div>
+                        <button class="mock-expand-btn" type="button" data-goto-screen="standby" title="Abrir modo StandBy" aria-label="Ver modo relógio em tela cheia">⤢</button>
+                      </div>
+                      <div class="mock-date live-date">segunda-feira, 21 de dez</div>
+                      <div class="mock-media-bar">
+                        <div class="mock-track">
+                          <strong id="demoWidgetTrack">Midnight City</strong>
+                          <span id="demoWidgetArtist">M83 · Tocando agora</span>
+                        </div>
+                        <div class="mock-btns">
+                          <button id="demoWidgetPlay" class="mock-play-btn play" type="button" aria-label="Reproduzir ou pausar prévia">⏸</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="mock-filter-row">
+                    <input id="demoNotifFilter" class="mock-input" type="search" placeholder="Filtrar notificações…" autocomplete="off" spellcheck="false" aria-label="Filtrar notificações de demonstração" />
+                    <button id="demoNotifRestore" class="mock-restore-btn" type="button" hidden>Restaurar</button>
+                  </div>
+
+                  <div id="demoNotifList" class="mock-notif-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tela 2: Modo Relógio Tela Cheia (StandBy) -->
+          <div id="panel-standby" class="showcase-panel" role="tabpanel" aria-labelledby="tab-standby" hidden>
+            <div class="showcase-info">
+              <span class="screen-kicker">Tela 02 · StandBy</span>
+              <h3>Modo Relógio Tela Cheia com Capa da Música</h3>
+              <p>
+                Deixe o celular na mesa ao lado do monitor como um display dedicado de relógio e música. A capa do álbum em reprodução preenche o fundo com desfoque suave e scrim de alto contraste.
+              </p>
+              <ul class="screen-points">
+                <li>Dígitos tabulares gigantes que não tremem a cada segundo</li>
+                <li>Indicador discreto de notificações pendentes para voltar rápido</li>
+                <li>Controles de faixa anterior, play/pause e próxima sempre à mão</li>
+                <li>Layout responsivo tanto em retrato quanto em paisagem curta</li>
+              </ul>
+              <p class="screen-tip">Experimente: troque a faixa ou pause nos controles dentro da prévia.</p>
+            </div>
+
+            <div class="showcase-preview">
+              <div id="standbyFrame" class="standby-frame track-theme-0">
+                <div class="standby-cover-bg" aria-hidden="true"></div>
+                <div class="standby-scrim" aria-hidden="true"></div>
+                <div class="standby-inner">
+                  <div class="standby-top">
+                    <button class="standby-pill" type="button" data-goto-screen="notificacoes" aria-label="Voltar às notificações">
+                      <span class="standby-dot" aria-hidden="true"></span>
+                      <span>2 notificações</span>
+                    </button>
+                    <button class="standby-close" type="button" data-goto-screen="notificacoes" aria-label="Fechar prévia StandBy">✕</button>
+                  </div>
+
+                  <div class="standby-center">
+                    <div class="standby-digits">
+                      <span class="live-hhmm">09:41</span><span class="standby-sec live-ss">:00</span>
+                    </div>
+                    <div class="standby-date live-date">segunda-feira, 21 de dez</div>
+                  </div>
+
+                  <div class="standby-player">
+                    <div class="standby-art" aria-hidden="true">♪</div>
+                    <div class="standby-meta">
+                      <strong id="standbyTrackTitle">Midnight City</strong>
+                      <span id="standbyTrackArtist">M83 · Hurry Up, We're Dreaming</span>
+                    </div>
+                    <div class="standby-controls">
+                      <button id="standbyPrev" class="standby-ctrl" type="button" aria-label="Faixa anterior">‹</button>
+                      <button id="standbyPlay" class="standby-ctrl primary" type="button" aria-label="Pausar ou reproduzir">⏸</button>
+                      <button id="standbyNext" class="standby-ctrl" type="button" aria-label="Próxima faixa">›</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tela 3: Menu Flutuante de Mídias & Volume -->
+          <div id="panel-midia" class="showcase-panel" role="tabpanel" aria-labelledby="tab-midia" hidden>
+            <div class="showcase-info">
+              <span class="screen-kicker">Tela 03 · Áudio</span>
+              <h3>Menu Flutuante de Mídias &amp; Volume por App</h3>
+              <p>
+                Um painel em vidro fosco sobre a tela atual permite ajustar o volume mestre do Windows, silenciar rapidamente e controlar o volume e reprodução de cada aplicativo separadamente.
+              </p>
+              <ul class="screen-points">
+                <li>Controle mestre com botão de mudo, passos − / + e barra fluida</li>
+                <li>Mixer individual para Spotify, navegadores, Discord e players</li>
+                <li>Funciona com qualquer sessão de mídia detectada pelo Windows</li>
+                <li>Backdrop translúcido com fechamento rápido por toque ou Esc</li>
+              </ul>
+              <p class="screen-tip">Experimente: arraste o volume mestre ou de cada app na prévia.</p>
+            </div>
+
+            <div class="showcase-preview">
+              <div class="phone-frame showcase-phone overlay-demo">
+                <div class="phone-wallpaper wp-windows" aria-hidden="true"></div>
+                <div class="phone-notch" aria-hidden="true"></div>
+                <div class="phone-screen">
+                  <div class="mock-backdrop-dim" aria-hidden="true"></div>
+                  <div class="mock-sheet">
+                    <div class="mock-sheet-head">
+                      <span class="mock-sheet-title">Mídias &amp; Volume</span>
+                      <button class="mock-sheet-close" type="button" data-goto-screen="notificacoes" aria-label="Fechar prévia de mídia">✕</button>
+                    </div>
+
+                    <div class="mock-vol-row">
+                      <button id="demoMuteBtn" class="mock-vol-btn" type="button" aria-label="Silenciar volume mestre">🔊</button>
+                      <button id="demoVolDown" class="mock-vol-step" type="button" aria-label="Diminuir volume">−</button>
+                      <input id="demoMasterVol" class="mock-slider" type="range" min="0" max="100" value="68" aria-label="Volume mestre de demonstração" />
+                      <button id="demoVolUp" class="mock-vol-step" type="button" aria-label="Aumentar volume">+</button>
+                      <span id="demoMasterVal" class="mock-vol-val">68%</span>
+                    </div>
+
+                    <div class="mock-app-mixer">
+                      <div class="mock-mixer-card">
+                        <div class="mock-mixer-top">
+                          <div class="mock-mixer-badge mock-av-green" aria-hidden="true">S</div>
+                          <div class="mock-mixer-meta">
+                            <strong>Spotify</strong>
+                            <span>Midnight City · M83</span>
+                          </div>
+                          <button class="mock-mixer-play" type="button" data-app-toggle="0" aria-label="Pausar Spotify">⏸</button>
+                        </div>
+                        <div class="mock-mixer-vol">
+                          <span class="mock-mixer-label">Vol</span>
+                          <input class="mock-slider" type="range" min="0" max="100" value="80" data-app-vol="0" aria-label="Volume Spotify" />
+                          <span class="mock-vol-val" data-app-val="0">80%</span>
+                        </div>
+                      </div>
+
+                      <div class="mock-mixer-card">
+                        <div class="mock-mixer-top">
+                          <div class="mock-mixer-badge mock-av-blue" aria-hidden="true">C</div>
+                          <div class="mock-mixer-meta">
+                            <strong>Google Chrome</strong>
+                            <span>Rust Conf · Palestra ao vivo</span>
+                          </div>
+                          <button class="mock-mixer-play paused" type="button" data-app-toggle="1" aria-label="Reproduzir Chrome">▶</button>
+                        </div>
+                        <div class="mock-mixer-vol">
+                          <span class="mock-mixer-label">Vol</span>
+                          <input class="mock-slider" type="range" min="0" max="100" value="45" data-app-vol="1" aria-label="Volume Google Chrome" />
+                          <span class="mock-vol-val" data-app-val="1">45%</span>
+                        </div>
+                      </div>
+
+                      <div class="mock-mixer-card">
+                        <div class="mock-mixer-top">
+                          <div class="mock-mixer-badge mock-av-purple" aria-hidden="true">D</div>
+                          <div class="mock-mixer-meta">
+                            <strong>Discord</strong>
+                            <span>Canal de voz · Equipe</span>
+                          </div>
+                          <span class="mock-mixer-tag">voz</span>
+                        </div>
+                        <div class="mock-mixer-vol">
+                          <span class="mock-mixer-label">Vol</span>
+                          <input class="mock-slider" type="range" min="0" max="100" value="100" data-app-vol="2" aria-label="Volume Discord" />
+                          <span class="mock-vol-val" data-app-val="2">100%</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tela 4: Launcher de Programas do PC -->
+          <div id="panel-launcher" class="showcase-panel" role="tabpanel" aria-labelledby="tab-launcher" hidden>
+            <div class="showcase-info">
+              <span class="screen-kicker">Tela 04 · Produtividade</span>
+              <h3>Launcher de Programas com Busca sem Acentos</h3>
+              <p>
+                Os atalhos do Menu Iniciar são descobertos via Shell COM nativo do Windows. Encontre qualquer programa digitando com ou sem acento e fixe os que você mais usa no topo.
+              </p>
+              <ul class="screen-points">
+                <li>Busca instantânea sem acentos (ex.: digite <code>camera</code> ou <code>config</code>)</li>
+                <li>Favoritos fixados no topo com um toque na estrela</li>
+                <li>Execução segura por allowlist — nunca aceita comandos arbitrários</li>
+                <li>Atualização manual da lista de apps direto pelo menu</li>
+              </ul>
+              <p class="screen-tip">Experimente: digite “camera” ou clique na estrela para favoritar.</p>
+            </div>
+
+            <div class="showcase-preview">
+              <div class="phone-frame showcase-phone overlay-demo">
+                <div class="phone-wallpaper wp-windows" aria-hidden="true"></div>
+                <div class="phone-notch" aria-hidden="true"></div>
+                <div class="phone-screen">
+                  <div class="mock-backdrop-dim" aria-hidden="true"></div>
+                  <div class="mock-sheet">
+                    <div class="mock-sheet-head">
+                      <span class="mock-sheet-title">Programas do PC</span>
+                      <span class="mock-sheet-chip" aria-hidden="true">↻</span>
+                    </div>
+                    <input id="demoLauncherSearch" class="mock-input" type="search" placeholder="Buscar programa (ex.: camera)…" autocomplete="off" spellcheck="false" aria-label="Buscar programa de demonstração" />
+                    <div id="demoLauncherList" class="mock-launcher-list"></div>
+                    <div id="demoLauncherToast" class="mock-inline-toast" hidden></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tela 5: Ações Rápidas do PC & Bandeja do Windows -->
+          <div id="panel-acoes" class="showcase-panel" role="tabpanel" aria-labelledby="tab-acoes" hidden>
+            <div class="showcase-info">
+              <span class="screen-kicker">Tela 05 · Controle &amp; Tray</span>
+              <h3>Ações Rápidas do PC &amp; Bandeja do Windows</h3>
+              <p>
+                Acompanhe RAM, bateria e tempo ligado em tempo real, bloqueie o PC com confirmação em dois toques, desligue o monitor ou reconecte o celular. No Windows, tudo vive discretamente na bandeja do relógio.
+              </p>
+              <ul class="screen-points">
+                <li>Ações nativas Win32 (zero chamadas de shell ou scripts)</li>
+                <li>Confirmação em 2 toques antes de bloquear a estação</li>
+                <li>Rate limiting local para evitar disparos acidentais em rajada</li>
+                <li>Ícone na bandeja com início automático e conexão USB em 1 clique</li>
+              </ul>
+              <p class="screen-tip">Experimente: toque em “Bloquear PC” para ver a confirmação segura.</p>
+            </div>
+
+            <div class="showcase-preview showcase-dual">
+              <div class="phone-frame showcase-phone compact-phone">
+                <div class="phone-wallpaper wp-windows" aria-hidden="true"></div>
+                <div class="phone-notch" aria-hidden="true"></div>
+                <div class="phone-screen">
+                  <div class="mock-sheet">
+                    <div class="mock-sheet-head">
+                      <span class="mock-sheet-title">Ações Rápidas</span>
+                      <span class="mock-live">● local</span>
+                    </div>
+
+                    <div class="mock-stats-grid">
+                      <div class="mock-stat-box">
+                        <span>RAM</span>
+                        <strong>48%</strong>
+                        <small>7,7 / 16 GB</small>
+                      </div>
+                      <div class="mock-stat-box">
+                        <span>Bateria</span>
+                        <strong>82%</strong>
+                        <small>Na tomada</small>
+                      </div>
+                      <div class="mock-stat-box">
+                        <span>Ligado</span>
+                        <strong>3h 14m</strong>
+                        <small>Win 11</small>
+                      </div>
+                    </div>
+
+                    <div class="mock-actions-stack">
+                      <button id="demoLockBtn" class="mock-action-btn danger" type="button">
+                        <span aria-hidden="true">🔒</span>
+                        <span id="demoLockLabel">Bloquear PC</span>
+                      </button>
+                      <button id="demoScreenBtn" class="mock-action-btn" type="button">
+                        <span aria-hidden="true">🌙</span>
+                        <span>Desligar Monitor</span>
+                      </button>
+                      <button id="demoUsbBtn" class="mock-action-btn primary" type="button">
+                        <span aria-hidden="true">🔌</span>
+                        <span>Conectar Celular (USB)</span>
+                      </button>
+                    </div>
+
+                    <div id="demoActionToast" class="mock-inline-toast" hidden></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tray-preview" aria-label="Prévia do menu da bandeja do Windows">
+                <div class="tray-menu">
+                  <div class="tray-item header">
+                    <span class="tray-dot" aria-hidden="true"></span>
+                    <span>Companion · 127.0.0.1:8100</span>
+                  </div>
+                  <div class="tray-sep" aria-hidden="true"></div>
+                  <div class="tray-item">Abrir no navegador</div>
+                  <div class="tray-item">Conectar celular (USB)</div>
+                  <div class="tray-item checked">
+                    <span>Iniciar com o Windows</span>
+                    <span aria-hidden="true">✓</span>
+                  </div>
+                  <div class="tray-sep" aria-hidden="true"></div>
+                  <div class="tray-item muted">Sair</div>
+                </div>
+                <div class="tray-taskbar" aria-hidden="true">
+                  <span class="tray-caret">⌃</span>
+                  <img class="tray-app-icon" src="assets/icon-192.png" alt="" width="18" height="18" />
+                  <span class="tray-clock live-hhmm">09:41</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="showcase-nav">
+          <button id="prevScreenBtn" class="showcase-step-btn" type="button" aria-label="Tela anterior">← Anterior</button>
+          <span id="screenCounter" class="showcase-counter" aria-live="polite">1 de 5</span>
+          <button id="nextScreenBtn" class="showcase-step-btn" type="button" aria-label="Próxima tela">Próxima →</button>
+        </div>
+      </div>
+    </section>
+
     <section id="recursos" class="section">
       <div class="container">
         <h2>Tudo o que importa, sem complicação</h2>
@@ -124,39 +564,39 @@
 
         <div class="grid-3">
           <article class="feature-card">
-            <div class="f-icon">🎨</div>
+            <div class="f-icon" aria-hidden="true">🎨</div>
             <h3>Tema e Wallpaper do Windows</h3>
             <p>Acompanha automaticamente o modo Claro/Escuro, a cor de destaque (Accent Color) e exibe o papel de parede da área de trabalho ao fundo.</p>
           </article>
 
           <article class="feature-card">
-            <div class="f-icon">🕒</div>
+            <div class="f-icon" aria-hidden="true">🕒</div>
             <h3>Relógio com Capa da Música</h3>
             <p>Widget na tela principal e modo tela cheia (StandBy) com a capa do álbum em reprodução e controles rápidos de anterior, play/pause e próxima.</p>
           </article>
 
           <article class="feature-card">
-            <div class="f-icon">🔔</div>
+            <div class="f-icon" aria-hidden="true">🔔</div>
             <h3>Notificações ao Vivo</h3>
-            <p>Lê diretamente a central de notificações do Windows com atualização instantânea via SSE, ícones reais dos apps e visualização de imagens.</p>
+            <p>Lê diretamente a central de notificações do Windows com atualização instantânea via SSE, busca rápida, descarte local e ícones reais dos apps.</p>
           </article>
 
           <article class="feature-card">
-            <div class="f-icon">🎚️</div>
+            <div class="f-icon" aria-hidden="true">🎚️</div>
             <h3>Mídias &amp; Volume por App</h3>
             <p>Controle o volume geral do PC e de cada aplicativo de áudio individualmente, além de trocar faixas em Spotify, navegadores e players.</p>
           </article>
 
           <article class="feature-card">
-            <div class="f-icon">🚀</div>
-            <h3>Launcher Nativo</h3>
-            <p>Descobre os aplicativos do Menu Iniciar via Shell COM nativo, permite busca sem acentos e fixa seus favoritos com segurança por allowlist.</p>
+            <div class="f-icon" aria-hidden="true">🚀</div>
+            <h3>Launcher &amp; Ações Rápidas</h3>
+            <p>Abre apps do Menu Iniciar com busca sem acentos e oferece bloqueio de tela, desligar monitor e monitoramento de RAM/bateria via Win32 nativo.</p>
           </article>
 
           <article class="feature-card">
-            <div class="f-icon">🛡️</div>
+            <div class="f-icon" aria-hidden="true">🛡️</div>
             <h3>Segurança 100% Local</h3>
-            <p>Roda apenas em <code>127.0.0.1</code> via cabo USB (<code>adb reverse</code>), com proteção contra DNS rebinding, CSRF, SSRF e cabeçalhos CSP estritos.</p>
+            <p>Roda apenas em <code>127.0.0.1</code> via cabo USB (<code>adb reverse</code>), com rate limiting, proteção contra DNS rebinding, CSRF, SSRF e CSP estrito.</p>
           </article>
         </div>
       </div>
@@ -169,17 +609,17 @@
 
         <div class="steps">
           <div class="step">
-            <div class="step-num">1</div>
+            <div class="step-num" aria-hidden="true">1</div>
             <h3>Instale o Companion</h3>
             <p>Baixe e execute o <strong>CompanionSetup.exe</strong>. Ele já inclui o binário nativo em Rust e o <code>adb</code>, cria os atalhos e pode iniciar junto com o Windows.</p>
           </div>
           <div class="step">
-            <div class="step-num">2</div>
+            <div class="step-num" aria-hidden="true">2</div>
             <h3>Conecte o celular</h3>
             <p>Ligue o cabo USB com a Depuração USB ativa, clique com o botão direito no ícone do <strong>Companion</strong> perto do relógio e selecione <em>Conectar celular (USB)</em>.</p>
           </div>
           <div class="step">
-            <div class="step-num">3</div>
+            <div class="step-num" aria-hidden="true">3</div>
             <h3>Instale como App</h3>
             <p>Na primeira abertura pelo Chrome do celular, toque em <strong>Instalar app</strong> para usá-lo em tela cheia como um aplicativo dedicado.</p>
           </div>
@@ -208,6 +648,7 @@ cd notify.me
   <footer class="footer">
     <div class="container footer-inner">
       <span>Companion · Feito em Rust para Windows</span>
+      <a class="footer-link" href="https://github.com/fispo/notify.me" target="_blank" rel="noopener">github.com/fispo/notify.me</a>
       <span>100% local · Sem rastreadores</span>
     </div>
   </footer>
